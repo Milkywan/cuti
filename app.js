@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — SHELL CONTROLLER (app.js v3.1)
+ * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — SHELL CONTROLLER (app.js v3.2)
  * ============================================================================
  * Mengelola:
  * - Autentikasi & Hak Akses Per Entitas (PT KAN / PT BJL / Super Admin)
@@ -280,7 +280,7 @@
       return `
         <tr data-city="${escapeHtml(c.name)}">
           <td><strong>${escapeHtml(c.name)}</strong><div style="font-size:10.5px;color:#64748B;">${escapeHtml(c.region)}</div></td>
-          <td style="white-space:nowrap;">TRV ${z ? z.trvDays : 0}</td>
+          <td style="white-space:nowrap;">${escapeHtml(z ? z.trvCode : "TRV 0")} (${z ? z.trvDays : 0} hr PP)</td>
           <td><input type="number" min="0" step="5000" data-field="departLeg1" value="${row.departLeg1}" placeholder="0" /></td>
           <td><input type="number" min="0" step="5000" data-field="departLeg2" value="${row.departLeg2}" placeholder="0" /></td>
           <td class="lumpsum-total-cell go" data-tot="go">${hasVal ? fmt(dTot) : '—'}</td>

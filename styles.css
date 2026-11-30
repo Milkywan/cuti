@@ -1988,3 +1988,114 @@ body[data-company="BJL"] .btn-primary:hover {
     print-color-adjust: exact;
   }
 }
+
+
+/* ============================================================================
+ * BJL v3.2 ENHANCEMENTS (Roster Grade Lock, Dark Extend X1-X42, COS, Percepatan)
+ * ============================================================================ */
+.roster-lock-pill {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  color: #334155;
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+#bjlRoster:disabled {
+  background: #F1F5F9;
+  color: #0F172A;
+  font-weight: 700;
+  border-color: #CBD5E1;
+  cursor: not-allowed;
+  opacity: 0.92;
+}
+
+.day-cell.kind-extendWork {
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px #1E293B;
+}
+
+.day-cell.kind-extendOff {
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px #0F172A;
+}
+
+.day-cell.kind-extendOverSop {
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1.5px #FCA5A5;
+}
+
+.day-cell.kind-cosLeave {
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px #14B8A6;
+}
+
+.cos-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #115E59;
+  cursor: pointer;
+  user-select: none;
+}
+
+.bjl-cos-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #CCFBF1;
+  border: 1px solid #14B8A6;
+  color: #115E59;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.bjl-early-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #FFEDD5;
+  border: 1px solid #FB923C;
+  color: #9A3412;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pill-cos {
+  background: #CCFBF1;
+  color: #115E59;
+  border: 1px solid #14B8A6;
+}
+
+.lump-box.lump-cos {
+  background: #F0FDFA;
+  border-color: #99F6E4;
+  color: #115E59;
+}
+
+.cycles-table tr.cycle-cos-row td {
+  background: #F7FEFC;
+}
+
+@media print {
+  .roster-lock-pill { display: none !important; }
+  .bjl-cos-badge,
+  .bjl-early-badge {
+    font-size: 7.5px;
+    padding: 1px 4px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

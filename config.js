@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — CONFIGURATION (config.js v3.1)
+ * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — CONFIGURATION (config.js v3.2)
  * ============================================================================
  * Mendukung 2 Entitas Perusahaan:
  *   1. PT Kalimantan Agro Nusantara (KAN) — Roster 5:2, TC, Carry-Over & POH
@@ -347,26 +347,28 @@ window.KAN_CONFIG = {
 
 // Update versi KAN ke 3.0.0 agar sinkron
 if (window.KAN_CONFIG && window.KAN_CONFIG.app) {
-  window.KAN_CONFIG.app.version = '3.1.0';
+  window.KAN_CONFIG.app.version = '3.2.0';
 }
 
 window.BJL_CONFIG = {
   "app": {
     "title": "BJL Timesheet, Leave & Lumpsum Simulator",
-    "subtitle": "Simulasi Roster Site BJL (X56/X63/X70), Pola 13:1/6:1/2:1, Cuti Periodik, Cuti Ekstra, TRV, CT & Lumpsum",
+    "subtitle": "Simulasi Roster Site BJL (X56/X63/X70 — Kunci Grade), Pola 13:1/6:1/2:1, COS, Percepatan H-14, Extend X1–X42, TRV1–TRV2, CT & Lumpsum",
     "companyName": "PT Baja Jaya Lestari (BJL)",
     "siteLocation": "Smelter Site Kawasi (Pulau Obi)",
     "sopRef": "BJL-H-SOP-HRGA-005T (Rev.0)",
-    "version": "3.1.0"
+    "version": "3.2.0"
   },
   "maxExtendSopDays": 42,
   "maxExtendInputDays": 90,
+  "maxEarlyLeaveDays": 14,
   "codes": {
     "work": "X",
     "off": "OFF",
     "trvDepart": "TRV",
     "trvReturn": "TRV",
     "periodicLeave": "CP",
+    "cosLeave": "COS",
     "extraLeave": "CE",
     "annualLeave": "CT",
     "preStart": "",
@@ -375,28 +377,53 @@ window.BJL_CONFIG = {
   "rosters": {
     "X56": {
       "code": "X56",
-      "label": "X56 — SPT (Superintendent)",
-      "roleHint": "SPT",
+      "label": "X56 — Grade M5 ke Atas / SPT",
+      "roleHint": "Grade M5 ke atas (SPT / Manager / Executive)",
       "siteDays": 56,
       "periodicLeaveDays": 14,
       "extraLeaveDivisor": 4
     },
     "X63": {
       "code": "X63",
-      "label": "X63 — SPV (Supervisor)",
-      "roleHint": "SPV",
+      "label": "X63 — Grade M3–M4 / SPV",
+      "roleHint": "Grade M3 & M4 (SPV / setara)",
       "siteDays": 63,
       "periodicLeaveDays": 14,
       "extraLeaveDivisor": 4.5
     },
     "X70": {
       "code": "X70",
-      "label": "X70 — Non-SPV & Non-SPT",
-      "roleHint": "Selain SPV & SPT",
+      "label": "X70 — Grade M2 ke Bawah / Non-SPV",
+      "roleHint": "Grade M2 ke bawah (Staff / Operator / Crew)",
       "siteDays": 70,
       "periodicLeaveDays": 14,
       "extraLeaveDivisor": 5
     }
+  },
+  "gradeToRoster": {
+    "S1": "X70",
+    "S2": "X70",
+    "S3": "X70",
+    "P1": "X70",
+    "P2": "X70",
+    "M1": "X70",
+    "M2": "X70",
+    "S4": "X63",
+    "P3": "X63",
+    "P4": "X63",
+    "M3": "X63",
+    "M4": "X63",
+    "P5": "X56",
+    "P6": "X56",
+    "M5": "X56",
+    "M6": "X56",
+    "M7": "X56",
+    "M8": "X56",
+    "X1": "X56",
+    "X2": "X56",
+    "X3": "X56",
+    "Y": "X56",
+    "Z": "X56"
   },
   "workPatterns": {
     "13:1": {
@@ -427,7 +454,7 @@ window.BJL_CONFIG = {
       "ticketLabel": "Non-Tiket Pesawat (Darat/Laut Lokal)"
     },
     "malut_non_halsel": {
-      "label": "POH Malut Non-Halsel (TRV 1 — 1 Brgkt + 1 Plg = 2 Hr PP, Non-Pesawat)",
+      "label": "POH Malut Non-Halsel (TRV 1 — 1 Brgkt [TRV1] + 1 Balik [TRV1] = 2 Hr PP, Non-Pesawat)",
       "shortLabel": "Malut Non-Halsel",
       "trvCode": "TRV 1",
       "trvDays": 2,
@@ -437,12 +464,12 @@ window.BJL_CONFIG = {
       "ticketLabel": "Non-Tiket Pesawat (Laut/Ferry Ternate)"
     },
     "non_malut": {
-      "label": "POH Non-Malut (TRV 2 — 1 Brgkt + 1 Plg = 2 Hr PP + Tiket Pesawat)",
+      "label": "POH Non-Malut (TRV 2 — 2 Brgkt [TRV1–TRV2] + 2 Balik [TRV1–TRV2] = 4 Hr PP + Tiket Pesawat)",
       "shortLabel": "Non-Malut (Pesawat)",
       "trvCode": "TRV 2",
-      "trvDays": 2,
-      "trvDepart": 1,
-      "trvReturn": 1,
+      "trvDays": 4,
+      "trvDepart": 2,
+      "trvReturn": 2,
       "hasFlightTicket": true,
       "ticketLabel": "Tiket Pesawat Perusahaan (PP)"
     }
@@ -1944,28 +1971,40 @@ window.BJL_CONFIG = {
       "label": "OFF Pola Kerja di Site (OFF)"
     },
     "extendWork": {
-      "bg": "#FEF3C7",
-      "text": "#92400E",
-      "border": "#FCD34D",
-      "label": "Extend On-Site (1–42 Hr, Hak CE)"
+      "bg": "#334155",
+      "text": "#F8FAFC",
+      "border": "#1E293B",
+      "label": "Extend On-Site (X1–X42 Blok Gelap, Hak CE)"
+    },
+    "extendOff": {
+      "bg": "#1E3A5F",
+      "text": "#BAE6FD",
+      "border": "#0F172A",
+      "label": "OFF di Masa Extend (Blok Gelap)"
     },
     "extendOverSop": {
-      "bg": "#FEE2E2",
-      "text": "#991B1B",
-      "border": "#EF4444",
-      "label": "Extend >42 Hr (Peringatan Batas SOP)"
+      "bg": "#991B1B",
+      "text": "#FFFFFF",
+      "border": "#7F1D1D",
+      "label": "Extend >42 Hr (X43+ Peringatan SOP)"
     },
     "trvDepart": {
       "bg": "#D1FAE5",
       "text": "#065F46",
       "border": "#34D399",
-      "label": "Travel Berangkat (TRV — Site → POH)"
+      "label": "Travel Berangkat (TRV1 / TRV2 — Hijau)"
     },
     "periodicLeave": {
       "bg": "#DCFCE7",
       "text": "#166534",
       "border": "#86EFAC",
       "label": "Cuti Periodik (CP)"
+    },
+    "cosLeave": {
+      "bg": "#CCFBF1",
+      "text": "#115E59",
+      "border": "#14B8A6",
+      "label": "Cuti On Site — Mess (COS, Bukan X)"
     },
     "extraLeave": {
       "bg": "#FEF9C3",
@@ -1983,7 +2022,7 @@ window.BJL_CONFIG = {
       "bg": "#FFEDD5",
       "text": "#9A3412",
       "border": "#FB923C",
-      "label": "Travel Kembali (TRV — POH → Site)"
+      "label": "Travel Kembali (TRV1 / TRV2 — Oranye)"
     },
     "preStart": {
       "bg": "#F8FAFC",
@@ -2105,7 +2144,7 @@ window.BJL_CONFIG.holidays = window.KAN_CONFIG.holidays;
 window.BJL_CONFIG.labels = window.KAN_CONFIG.labels;
 
 window.APP_CONFIG = {
-  version: '3.1.0',
+  version: '3.2.0',
   appName: 'Timesheet & Leave Simulator Suite',
   auth: {
     enabled: true,
