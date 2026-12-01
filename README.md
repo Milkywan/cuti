@@ -1,15 +1,9 @@
-# Timesheet & Leave Simulator Suite (v3.3.5 — Multi-Company PT KAN & PT BJL)
+# Timesheet & Leave Simulator Suite (v3.3.4 — Multi-Company PT KAN & PT BJL)
 
 Aplikasi web modular berbasis browser (tanpa backend) untuk simulasi jadwal roster, cuti, hari travel, P.O.H, uang Lumpsum, kunci periode (history lock), 19 kode status kehadiran/cuti resmi, override multi-hari, ekspor Excel (`.xlsx`), dan cetak PDF A4 Landscape untuk dua entitas perusahaan:
 
 1. **PT Baja Jaya Lestari (BJL)** — Roster Site `X56` / `X63` / `X70` (otomatis terkunci oleh **Grade**), pola kerja `13:1` / `6:1` / `2:1` (dengan **Tanggal Acuan Hari OFF Pertama** per karyawan), **19 Kode Status Resmi (`kode.xlsx`)** termasuk `SL`/`SL+CP` kontekstual, konversi Karantina `KL`/`KS` ke `CE` 50% tanpa batas 42 hari, reset `CM`, **COS (Cuti On Site)** di mess min. 1 hari dengan sisa CP diuangkan, **Cuti Percepatan** hingga `H-14` (tabel resmi pembagi `4` / `4,5` / `5` dengan pembulatan SOP BJL `≤ 0,5 → 0; > 0,5 → 1`), **Extend On-Site** reset `X1–X42` blok warna gelap (`X43+` merah gelap peringatan batas SOP) + total hari `X`, Tabungan Hak Cuti Ekstra (`earnedCE`) + stepper **Ambil CE** bebas periode, Hari Travel PP (`TRV 0`, `TRV 1` = 1+1 hr `TRV1`, `TRV 2` = 2+2 hr `TRV1`–`TRV2`), Bracket CT Masa Kerja (`12–15 hr`), Master Tarif Lumpsum 26 Kota + Input Mandiri Grade `P6`, `P7`, `M8`, `M9`, `Y`, `Z`, validasi SOP POH `BJL-H-SOP-HRGA-005T`, serta **Export Excel 5 Sheet**.
 2. **PT Kalimantan Agro Nusantara (KAN)** — Fitur lengkap v2.0 dipertahankan 100% utuh: Roster `5:2`, Tabungan & Carry-Over `TC`, Profil P.O.H Ring 1/2/3, Kunci Periode, Durasi Fleksibel per Periode, Override Manual (`S`/`I`/`DL`/`A`/`OFF*`), Libur Nasional 2025–2027, dan Export Excel `.xlsx`.
-
-## Ringkasan Pembaruan Modul BJL (v3.3.4 → v3.3.5)
-
-1. **Kode `S` (SKD — Sakit dengan Keterangan Dokter) Tetap Terhitung di Dalam `X`:**
-   - Karena posisi sakit terjadi saat sedang bekerja di site dan disahkan oleh dokter site, hari **`S` (`S1, S2...`)** tetap dihitung sebagai hari kerja di dalam total **`X`** (serta melanjutkan hitungan roster `X` berikutnya).
-   - Sinkron otomatis di seluruh tampilan dan laporan: kolom total **`X`** bulanan & baris **`TOTAL`** 12 bulan, **Kartu KPI `Total Hari X (Site)`**, **Rincian Siklus/Periode**, **Header Cetak PDF**, dan **Export Excel (`.xlsx`)**.
 
 ## Ringkasan Pembaruan Modul BJL (v3.3.3 → v3.3.4)
 

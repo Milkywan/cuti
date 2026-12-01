@@ -2,10 +2,9 @@
  * ============================================================================
  * PT BAJA JAYA LESTARI (BJL) — TIMESHEET, LEAVE & LUMPSUM ENGINE (bjl-module.js)
  * ============================================================================
- * Fitur Lengkap BJL v3.3.5 (Revisi S [SKD] Tetap Terhitung di Dalam X + Sinkronisasi Rekap X):
- * - Kode S (Sakit dengan Keterangan Dokter / SKD) tetap terhitung bekerja di dalam X (sakit saat bekerja di site & disahkan dokter site)
+ * Fitur Lengkap BJL v3.3.4 (Revisi DL Lanjut Nomor & Hitung X + Total X Termasuk OFF Site):
  * - Penomoran DL (DL1, DL2, DL3...) berlanjut melewati CP/CT/TRV (hanya reset saat kembali X/OFF normal atau CM reset) dan dihitung bekerja sebagai X
- * - Total X per bulan dan 1 tahun penuh menyertakan hari kerja + S (SKD) + DL + OFF di site
+ * - Total X per bulan dan 1 tahun penuh menyertakan hari OFF di site (kategori lama berada di site)
  * - DL di tengah Cuti Periodik (CP) otomatis menggeser sisa CP; Hari Travel (TRV) & fase cuti dapat diubah manual
  * - Perbaikan bug rekap jumlah X saat override 1 siklus blok penuh agar 100% identik dengan input 1 per 1 & sinkron di seluruh tabel/Excel
  * - Grade otomatis mengunci Siklus Roster:
@@ -407,7 +406,6 @@
       let extendWorkDays = 0;
       let physicalWorkDays = carryOverDlDays;
       let dlWorkDays = carryOverDlDays;
-      let skdWorkDays = 0;
       carryOverDlDays = 0;
       let siteOffDays = 0;
       let extendOffDays = 0;
@@ -499,7 +497,7 @@
               detail: `${ovSpec.label} (${displayCode}) — Hitungan X di-reset ke awal (dari X${prevCount} → mulai ulang X1 pada hari aktif berikutnya)${ov.note ? ' • ' + ov.note : ''}`
             });
           } else if (ovSpec.countsAsSite) {
-            // OFF, S (Sakit SKD), DL (Dinas Luar) -> X Lanjut & tetap terhitung di dalam X
+            // OFF, S (Sakit SKD), DL (Dinas Luar) -> X Lanjut
             inResetBlock = false;
             countedDays += 1;
             if (ov.type === 'customOff') {
@@ -510,20 +508,10 @@
               physicalWorkDays += 1;
               if (isExtend) extendWorkDays += 1;
               else regularWorkDays += 1;
-            } else if (ov.type === 'sick') {
-              skdWorkDays += 1;
-              physicalWorkDays += 1;
-              if (isExtend) extendWorkDays += 1;
-              else regularWorkDays += 1;
             }
             const displayCode = formatSeqCode(ovSpec.code);
             const extTag = (extendDays > 0 && countedDays > baseTarget) ? ` [Extend X${countedDays - baseTarget}]` : '';
-            const statusReason = ov.type === 'duty'
-              ? 'Dihitung bekerja sebagai X'
-              : (ov.type === 'sick'
-                  ? 'Sakit saat bekerja disahkan dokter site — Tetap terhitung di dalam X'
-                  : 'Hitungan roster X lanjut');
-            const nextDetail = `${ovSpec.label} (${displayCode}) — ${statusReason} (Hari ke-${countedDays}/${effectiveSiteTarget}${extTag})${ov.note ? ' • ' + ov.note : ''}`;
+            const nextDetail = `${ovSpec.label} (${displayCode}) — ${ov.type === 'duty' ? 'Dihitung bekerja sebagai X' : 'Hitungan roster X lanjut'} (Hari ke-${countedDays}/${effectiveSiteTarget}${extTag})${ov.note ? ' • ' + ov.note : ''}`;
             dayMap.set(iso, {
               date: new Date(curDate.getTime()),
               iso,
@@ -930,7 +918,6 @@
           extendWorkDays,
           physicalWorkDays,
           dlWorkDays,
-          skdWorkDays,
           siteOffDays,
           extendOffDays,
           totalSiteX: physicalWorkDays + siteOffDays,
@@ -963,7 +950,7 @@
     // Build 12 x 31 matrix — sinkron 100% antara sel matriks, m.stats, dan totals
     const totals = {
       work: 0, regularWork: 0, extendWork: 0, extendOverSop: 0,
-      offSite: 0, extendOff: 0, totalSiteX: 0, dl: 0, skd: 0,
+      offSite: 0, extendOff: 0, totalSiteX: 0, dl: 0,
       trv: 0, cp: 0, cos: 0, ce: 0, ct: 0,
       kl: 0, ks: 0, sl: 0, cm: 0,
       overrides: 0, holidaysOnWork: 0
@@ -971,7 +958,7 @@
 
     const matrixMonths = months.map(({ year, month }) => {
       const dim = daysInMonth(year, month);
-      const stats = { work: 0, regularWork: 0, extendWork: 0, off: 0, totalSiteX: 0, dl: 0, skd: 0, trv: 0, cp: 0, cos: 0, ce: 0, ct: 0 };
+      const stats = { work: 0, regularWork: 0, extendWork: 0, off: 0, totalSiteX: 0, dl: 0, trv: 0, cp: 0, cos: 0, ce: 0, ct: 0 };
       const cells = [];
 
       for (let d = 1; d <= 31; d++) {
@@ -1011,16 +998,6 @@
           }
         } else if (entry.kind === 'duty') {
           stats.dl++; totals.dl++;
-          if (entry.isExtendCell) {
-            stats.work++; stats.extendWork++;
-            totals.work++; totals.extendWork++;
-          } else {
-            stats.work++; stats.regularWork++;
-            totals.work++; totals.regularWork++;
-          }
-          if (hol) totals.holidaysOnWork++;
-        } else if (entry.kind === 'sick') {
-          stats.skd++; totals.skd++;
           if (entry.isExtendCell) {
             stats.work++; stats.extendWork++;
             totals.work++; totals.extendWork++;
@@ -1333,8 +1310,6 @@
       ? ` <span class="bjl-sop-over-badge kpi-sop-alert">⚠️ SOP &gt;X${MAX_EXTEND_SOP} (${sim.overSopCyclesCount} prd)</span>`
       : '';
     const extraStatusBits = [];
-    if (sim.totals.skd > 0) extraStatusBits.push(`S (SKD): ${sim.totals.skd} hr (masuk X)`);
-    if (sim.totals.dl > 0) extraStatusBits.push(`DL: ${sim.totals.dl} hr (masuk X)`);
     if (sim.totals.sl > 0) extraStatusBits.push(`SL: ${sim.totals.sl} hr`);
     if (sim.totals.kl + sim.totals.ks > 0) extraStatusBits.push(`KL/KS: ${sim.totals.kl + sim.totals.ks} hr`);
     if (sim.totals.cm > 0) extraStatusBits.push(`CM: ${sim.totals.cm} hr`);
@@ -1384,7 +1359,7 @@
 
     let html = '<thead><tr><th class="col-month">Bulan</th>';
     for (let d = 1; d <= 31; d++) html += `<th>${d}</th>`;
-    html += '<th class="col-sum" title="Total Hari di Site X (Hari Kerja + S [SKD] + DL + OFF Site)">X</th><th class="col-sum">CP</th><th class="col-sum" title="Cuti On Site (Mess, bukan X)">COS</th><th class="col-sum">TRV</th><th class="col-sum">CE</th><th class="col-sum">CT</th></tr></thead><tbody>';
+    html += '<th class="col-sum" title="Total Hari di Site X (Hari Kerja + DL + OFF Site)">X</th><th class="col-sum">CP</th><th class="col-sum" title="Cuti On Site (Mess, bukan X)">COS</th><th class="col-sum">TRV</th><th class="col-sum">CE</th><th class="col-sum">CT</th></tr></thead><tbody>';
 
     sim.months.forEach(m => {
       html += `<tr><td class="col-month">${escapeHtml(m.label)}</td>`;
@@ -1427,7 +1402,7 @@
     if (!iso) {
       bar.innerHTML = `
         <div class="inspector-main">
-          <strong>Inspektor Tanggal &amp; 19 Kode Status BJL (v3.3.5):</strong> Klik tanggal mana saja di matriks (termasuk slot <strong>CP</strong> &amp; <strong>TRV</strong>) untuk override 19 kode resmi: <strong>S (SKD)</strong> &amp; <strong>DL</strong> tetap terhitung bekerja di dalam <strong>X</strong>; <strong>DL</strong> di tengah <strong>CP</strong> menggeser sisa CP (<code>CP1 CP2 DL1 DL2 CP3 CP4</code>); <strong>TRV</strong> bisa diubah manual (<code>CP14 DL1</code> / <code>CP14 TT1</code>); 18 kode bernomor otomatis (<code>1, 2, dst.</code>, kecuali <code>OFF</code>).
+          <strong>Inspektor Tanggal &amp; 19 Kode Status BJL (v3.3.4):</strong> Klik tanggal mana saja di matriks (termasuk slot <strong>CP</strong> &amp; <strong>TRV</strong>) untuk override 19 kode resmi: <strong>DL</strong> di tengah <strong>CP</strong> menggeser sisa CP (<code>CP1 CP2 DL1 DL2 CP3 CP4</code>); <strong>TRV</strong> bisa diubah manual (<code>CP14 DL1</code> / <code>CP14 TT1</code>); 18 kode bernomor otomatis (<code>1, 2, dst.</code>, kecuali <code>OFF</code>).
         </div>
       `;
       return;

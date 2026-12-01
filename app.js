@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — SHELL CONTROLLER (app.js v3.3.5)
+ * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — SHELL CONTROLLER (app.js v3.3.4)
  * ============================================================================
  * Mengelola:
  * - Autentikasi & Hak Akses Per Entitas (PT KAN / PT BJL / Super Admin)

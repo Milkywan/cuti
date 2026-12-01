@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — CONFIGURATION (config.js v3.3.5)
+ * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — CONFIGURATION (config.js v3.3.4)
  * ============================================================================
  * Mendukung 2 Entitas Perusahaan:
  *   1. PT Kalimantan Agro Nusantara (KAN) — Roster 5:2, TC, Carry-Over & POH
@@ -357,7 +357,7 @@ window.BJL_CONFIG = {
     "companyName": "PT Baja Jaya Lestari (BJL)",
     "siteLocation": "Smelter Site Kawasi (Pulau Obi)",
     "sopRef": "BJL-H-SOP-HRGA-005T (Rev.0)",
-    "version": "3.3.5"
+    "version": "3.3.4"
   },
   "maxExtendSopDays": 42,
   "maxExtendInputDays": 90,
@@ -2009,12 +2009,12 @@ window.BJL_CONFIG = {
     "sick": {
       "code": "S",
       "shortLabel": "Sakit SKD",
-      "label": "Sakit di Site dengan Surat Dokter / SKD (Terhitung X)",
+      "label": "Sakit di Site dengan Surat Dokter (X Lanjut)",
       "group": "lanjut",
       "countsAsSite": true,
       "resetsRosterX": false,
       "convertsToCE": false,
-      "actionSummary": "Tetap terhitung di dalam X (X Lanjut)"
+      "actionSummary": "X Lanjut"
     },
     "duty": {
       "code": "DL",
@@ -2211,9 +2211,9 @@ window.BJL_CONFIG = {
     },
     {
       "code": "S",
-      "keterangan": "Sakit di Site dengan Surat Dokter (SKD)",
-      "action": "Tetap terhitung bekerja di dalam X (posisi sakit saat bekerja & disahkan dokter site); Hitungan roster X lanjut",
-      "contoh": "Sedang X10 lalu sakit di site dengan SKD dokter site (S1–S2), maka S1–S2 tetap terhitung dalam total X dan hari berikutnya lanjut X13."
+      "keterangan": "Sakit di Site dengan surat dokter",
+      "action": "X Lanjut",
+      "contoh": ""
     },
     {
       "code": "IS",
@@ -2417,7 +2417,7 @@ window.BJL_CONFIG = {
       "bg": "#FFE4E6",
       "text": "#9F1239",
       "border": "#FDA4AF",
-      "label": "Sakit SKD (S — Terhitung X)"
+      "label": "Sakit SKD (S — X Lanjut)"
     },
     "sickNoDoc": {
       "bg": "#FECDD3",
@@ -2605,7 +2605,7 @@ window.BJL_CONFIG.holidays = window.KAN_CONFIG.holidays;
 window.BJL_CONFIG.labels = window.KAN_CONFIG.labels;
 
 window.APP_CONFIG = {
-  version: '3.3.5',
+  version: '3.3.4',
   appName: 'Timesheet & Leave Simulator Suite',
   auth: {
     enabled: true,
