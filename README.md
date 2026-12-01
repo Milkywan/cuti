@@ -1,9 +1,21 @@
-# Timesheet & Leave Simulator Suite (v3.3 — Multi-Company PT KAN & PT BJL)
+# Timesheet & Leave Simulator Suite (v3.3.2 — Multi-Company PT KAN & PT BJL)
 
 Aplikasi web modular berbasis browser (tanpa backend) untuk simulasi jadwal roster, cuti, hari travel, P.O.H, uang Lumpsum, kunci periode (history lock), 19 kode status kehadiran/cuti resmi, override multi-hari, ekspor Excel (`.xlsx`), dan cetak PDF A4 Landscape untuk dua entitas perusahaan:
 
-1. **PT Baja Jaya Lestari (BJL)** — Roster Site `X56` / `X63` / `X70` (otomatis terkunci oleh **Grade**), pola kerja `13:1` / `6:1` / `2:1` (dengan **Tanggal Acuan Hari OFF Pertama** per karyawan), **19 Kode Status Resmi (`kode.xlsx`)** termasuk `SL`/`SL+CP` kontekstual, konversi Karantina `KL`/`KS` ke `CE` 50% tanpa batas 42 hari, reset `CM`, **COS (Cuti On Site)** di mess min. 1 hari dengan sisa CP diuangkan, **Cuti Percepatan** hingga `H-14` (`ceil(H / pembagi CE)`), **Extend On-Site** reset `X1–X42` blok warna gelap (`X43+` merah gelap peringatan batas SOP) + total hari `X`, Tabungan Hak Cuti Ekstra (`earnedCE`) + stepper **Ambil CE** bebas periode, Hari Travel PP (`TRV 0`, `TRV 1` = 1+1 hr `TRV1`, `TRV 2` = 2+2 hr `TRV1`–`TRV2`), Bracket CT Masa Kerja (`12–15 hr`), Master Tarif Lumpsum 26 Kota + Input Mandiri Grade `P6`, `M8`, `Y`, `Z`, validasi SOP POH `BJL-H-SOP-HRGA-005T`, serta **Export Excel 5 Sheet**.
+1. **PT Baja Jaya Lestari (BJL)** — Roster Site `X56` / `X63` / `X70` (otomatis terkunci oleh **Grade**), pola kerja `13:1` / `6:1` / `2:1` (dengan **Tanggal Acuan Hari OFF Pertama** per karyawan), **19 Kode Status Resmi (`kode.xlsx`)** termasuk `SL`/`SL+CP` kontekstual, konversi Karantina `KL`/`KS` ke `CE` 50% tanpa batas 42 hari, reset `CM`, **COS (Cuti On Site)** di mess min. 1 hari dengan sisa CP diuangkan, **Cuti Percepatan** hingga `H-14` (tabel resmi pembagi `4` / `4,5` / `5` dengan pembulatan SOP BJL `≤ 0,5 → 0; > 0,5 → 1`), **Extend On-Site** reset `X1–X42` blok warna gelap (`X43+` merah gelap peringatan batas SOP) + total hari `X`, Tabungan Hak Cuti Ekstra (`earnedCE`) + stepper **Ambil CE** bebas periode, Hari Travel PP (`TRV 0`, `TRV 1` = 1+1 hr `TRV1`, `TRV 2` = 2+2 hr `TRV1`–`TRV2`), Bracket CT Masa Kerja (`12–15 hr`), Master Tarif Lumpsum 26 Kota + Input Mandiri Grade `P6`, `P7`, `M8`, `M9`, `Y`, `Z`, validasi SOP POH `BJL-H-SOP-HRGA-005T`, serta **Export Excel 5 Sheet**.
 2. **PT Kalimantan Agro Nusantara (KAN)** — Fitur lengkap v2.0 dipertahankan 100% utuh: Roster `5:2`, Tabungan & Carry-Over `TC`, Profil P.O.H Ring 1/2/3, Kunci Periode, Durasi Fleksibel per Periode, Override Manual (`S`/`I`/`DL`/`A`/`OFF*`), Libur Nasional 2025–2027, dan Export Excel `.xlsx`.
+
+## Ringkasan Pembaruan Modul BJL (v3.3.1 → v3.3.2)
+
+1. **Sinkronisasi Penuh 25 Kelompok Jabatan (`HARI KERJA X DAN PERCEPATAN.xlsx`):**
+   - Menambahkan Grade **`P7`** dan **`M9`** ke daftar grade resmi, otomatis terkunci ke roster **`X56`** (56 hari kerja site, 14 hari CP, pembagi `4`), lengkap dengan slot **Input Mandiri Tarif Lumpsum** (`CUSTOM_P7` & `CUSTOM_M9`).
+   - Rekap kunci roster 25 jabatan: **`X70`** (`S1–S3, P1–P2, M1–M2`), **`X63`** (`S4, P3–P4, M3–M4`), **`X56`** (`P5–P7, M5–M9, X1–X3, Y, Z`).
+2. **Tabel & Rumus Pembulatan Resmi Percepatan Cuti (`1–14` Hari):**
+   - Mengganti rumus potong CP percepatan dari pembulatan ke atas (`ceil`) menjadi **tabel resmi `earlyLeaveTable`** untuk pembagi `4` (`X56`), `4,5` (`X63`), dan `5` (`X70`) dengan fallback aturan SOP BJL: **pecahan `≤ 0,5` dibulatkan ke `0` (bawah) dan `> 0,5` dibulatkan ke `1` (atas)** (misal: `2÷4=0,50 → 0`, `6÷4=1,50 → 1`, `12÷5=2,40 → 2`, `14÷4=3,50 → 3`).
+3. **Opsi Pembulatan Default `SOP BJL (≤0,5→0, >0,5→1)` pada Hak CE & Karantina `KL`/`KS`:**
+   - Menambahkan opsi `sop_half_down` sebagai default baru pada dropdown **Pembulatan Hak Cuti Ekstra (CE)** sambil tetap menyediakan opsi `Standar (Round)`, `Ke Bawah (Floor)`, dan `Ke Atas (Ceil)`.
+4. **Penomoran Berurutan Cuti (dari v3.3.1 dipertahankan):**
+   - Sel matriks menampilkan penomoran eksplisit `CP1–CP14`, `COS1–COSn`, `CE1–CEn`, `CT1–CTn`, `TRV1–TRV2`, dan `SL1–SLn`.
 
 ## Ringkasan Pembaruan Modul BJL (v3.2 → v3.3)
 
@@ -13,7 +25,7 @@ Aplikasi web modular berbasis browser (tanpa backend) untuk simulasi jadwal rost
    - **Reset ke Awal (`X1`):** `CM` (Cuti Mess / Cuti On Site manual) dan opsi `COS` per periode mereset hitungan ke `X1` pada hari aktif berikutnya.
    - **Kode Cuti & Travel Manual (Non-X):** `C` (Cuti), `CI` (Cuti Istimewa), `CE` (Cuti Extra), `T` (Cuti Tahunan), `TRV` (Travel).
 2. **Aturan Kontekstual `SL` (Sakit di Luar Site — `SL1, SL2...`) & `SL+CP` (H-14):**
-   - **Kasus 1 (`SL+CP` Syarat H-14):** Karyawan sakit rujukan keluar site saat sisa target ≤ 14 hari (misal Grade `M1` `X70` di hari `X58`, sisa 12 hari) langsung dipotong percepatan (`ceil(12/5) = 3 hr`, CP efektif 11 hr) dan dicutikan (`CP`); sisa hari sakit setelah CP terakhir otomatis berlabel `SL1, SL2...` lalu saat masuk site reset ke `X1`. Jika belum memenuhi H-14, otomatis jatuh ke `SL` reguler dengan peringatan.
+   - **Kasus 1 (`SL+CP` Syarat H-14):** Karyawan sakit rujukan keluar site saat sisa target ≤ 14 hari (misal Grade `M1` `X70` di hari `X58`, sisa 12 hari) langsung dipotong percepatan (`12 ÷ 5 = 2,4 → 2 hr`, CP efektif 12 hr) dan dicutikan (`CP`); sisa hari sakit setelah CP terakhir otomatis berlabel `SL1, SL2...` lalu saat masuk site reset ke `X1`. Jika belum memenuhi H-14, otomatis jatuh ke `SL` reguler dengan peringatan.
    - **Kasus 2 (`SL` Pasca-`CP`):** Karyawan sedang `CP` dan keesokan hari setelah `CP` terakhir berstatus `SL` → otomatis berlabel `SL1, SL2...`, jadwal Travel kembali bergeser setelah sembuh, dan masuk site otomatis reset ke `X1`.
    - **Kasus 3 (`SL` di Tengah Masa On-Site):** Karyawan di `X24` dirujuk keluar site (`SL1`, `SL2`) → hitungan `X` terhenti sementara tanpa reset; saat masuk site kembali langsung lanjut `X25`.
 3. **Konversi Karantina `KL` (Labuha) & `KS` (Site) → `CE` 50% Tanpa Batas 42 Hari:**

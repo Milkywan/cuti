@@ -1,12 +1,12 @@
 /**
  * ============================================================================
- * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — SHELL CONTROLLER (app.js v3.3)
+ * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — SHELL CONTROLLER (app.js v3.3.2)
  * ============================================================================
  * Mengelola:
  * - Autentikasi & Hak Akses Per Entitas (PT KAN / PT BJL / Super Admin)
  * - Company Switcher & Auto-deteksi Share Hash (#bjl=... vs #s=...)
  * - Delegasi Aksi Topbar ke window.KAN_APP & window.BJL_APP
- * - Editor Master & Input Mandiri Tarif Lumpsum BJL (P6, M8, Y, Z & Override)
+ * - Editor Master & Input Mandiri Tarif Lumpsum BJL (P6, P7, M8, M9, Y, Z & Override)
  * - Editor Susunan Blok Tanda Tangan Cetak PDF (KAN & BJL)
  * - Notifikasi Toast Global (window.APP_SHOW_TOAST)
  * ============================================================================

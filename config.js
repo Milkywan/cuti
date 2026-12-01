@@ -357,11 +357,62 @@ window.BJL_CONFIG = {
     "companyName": "PT Baja Jaya Lestari (BJL)",
     "siteLocation": "Smelter Site Kawasi (Pulau Obi)",
     "sopRef": "BJL-H-SOP-HRGA-005T (Rev.0)",
-    "version": "3.3.0"
+    "version": "3.3.2"
   },
   "maxExtendSopDays": 42,
   "maxExtendInputDays": 90,
   "maxEarlyLeaveDays": 14,
+  "earlyLeaveTable": {
+    "4": {
+      "1": 0,
+      "2": 0,
+      "3": 1,
+      "4": 1,
+      "5": 1,
+      "6": 1,
+      "7": 2,
+      "8": 2,
+      "9": 2,
+      "10": 2,
+      "11": 3,
+      "12": 3,
+      "13": 3,
+      "14": 3
+    },
+    "4.5": {
+      "1": 0,
+      "2": 0,
+      "3": 1,
+      "4": 1,
+      "5": 1,
+      "6": 1,
+      "7": 2,
+      "8": 2,
+      "9": 2,
+      "10": 2,
+      "11": 2,
+      "12": 3,
+      "13": 3,
+      "14": 3
+    },
+    "5": {
+      "1": 0,
+      "2": 0,
+      "3": 1,
+      "4": 1,
+      "5": 1,
+      "6": 1,
+      "7": 1,
+      "8": 2,
+      "9": 2,
+      "10": 2,
+      "11": 2,
+      "12": 2,
+      "13": 3,
+      "14": 3
+    }
+  },
+  "roundingRuleNote": "Jika tidak ada di tabel maka segala bentuk perhitungan mengacu pada ketentuan pembulatan 1 hari; dimana <= 0,5 dibulatkan ke 0 (nol) dan > 0,5 dibulatkan ke 1 (satu).",
   "codes": {
     "work": "X",
     "off": "OFF",
@@ -415,10 +466,12 @@ window.BJL_CONFIG = {
     "M4": "X63",
     "P5": "X56",
     "P6": "X56",
+    "P7": "X56",
     "M5": "X56",
     "M6": "X56",
     "M7": "X56",
     "M8": "X56",
+    "M9": "X56",
     "X1": "X56",
     "X2": "X56",
     "X3": "X56",
@@ -511,6 +564,7 @@ window.BJL_CONFIG = {
     "P4",
     "P5",
     "P6",
+    "P7",
     "M1",
     "M2",
     "M3",
@@ -519,6 +573,7 @@ window.BJL_CONFIG = {
     "M6",
     "M7",
     "M8",
+    "M9",
     "X1",
     "X2",
     "X3",
@@ -546,7 +601,9 @@ window.BJL_CONFIG = {
     "M1": "G4",
     "M2": "G4",
     "P6": "CUSTOM_P6",
+    "P7": "CUSTOM_P7",
     "M8": "CUSTOM_M8",
+    "M9": "CUSTOM_M9",
     "Y": "CUSTOM_Y",
     "Z": "CUSTOM_Z"
   },
@@ -571,8 +628,16 @@ window.BJL_CONFIG = {
       "label": "Grade P6 (Input Mandiri)",
       "isCustom": true
     },
+    "CUSTOM_P7": {
+      "label": "Grade P7 (Input Mandiri)",
+      "isCustom": true
+    },
     "CUSTOM_M8": {
       "label": "Grade M8 (Input Mandiri)",
+      "isCustom": true
+    },
+    "CUSTOM_M9": {
+      "label": "Grade M9 (Input Mandiri)",
       "isCustom": true
     },
     "CUSTOM_Y": {
@@ -2262,7 +2327,7 @@ window.BJL_CONFIG = {
     "rosterCode": "X63",
     "workPattern": "13:1",
     "firstOffRefDate": "",
-    "extraLeaveRounding": "round",
+    "extraLeaveRounding": "sop_half_down",
     "pohCity": "Surabaya",
     "joinDate": "2022-03-01",
     "startDate": "2026-01-05",
@@ -2540,7 +2605,7 @@ window.BJL_CONFIG.holidays = window.KAN_CONFIG.holidays;
 window.BJL_CONFIG.labels = window.KAN_CONFIG.labels;
 
 window.APP_CONFIG = {
-  version: '3.3.0',
+  version: '3.3.2',
   appName: 'Timesheet & Leave Simulator Suite',
   auth: {
     enabled: true,

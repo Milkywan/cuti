@@ -2,15 +2,15 @@
  * ============================================================================
  * PT BAJA JAYA LESTARI (BJL) — TIMESHEET, LEAVE & LUMPSUM ENGINE (bjl-module.js)
  * ============================================================================
- * Fitur Lengkap BJL v3.3 (19 Kode Status Resmi + SL Kontekstual + KL/KS→CE 50% + CM Reset):
+ * Fitur Lengkap BJL v3.3.2 (Tabel Resmi Jabatan X56/X63/X70 + Pembagi Percepatan SOP + 19 Kode Status):
  * - Grade otomatis mengunci Siklus Roster:
- *     M5 ke atas (P5-P6, M5-M8, X1-X3, Y, Z) -> X56 (pembagi CE 4)
+ *     M5 ke atas (P5-P7, M5-M9, X1-X3, Y, Z) -> X56 (pembagi CE 4)
  *     M3 & M4 (S4, P3-P4, M3-M4)             -> X63 (pembagi CE 4,5)
  *     M2 ke bawah (S1-S3, P1-P2, M1-M2)      -> X70 (pembagi CE 5)
  * - Pola Sistem Hari Kerja: 13:1, 6:1, dan 2:1 (2 Hari Kerja : 1 Hari OFF) + Tanggal Acuan Hari OFF Pertama
  * - Extend Kerja On-Site (batas SOP 42 hr, simulasi s/d 90 hr): setelah target roster (X56/X63/X70),
  *   hitungan X mulai ulang X1..X42 dengan blok warna gelap (X43+ merah gelap peringatan SOP) + Total Hari X
- * - Cuti Percepatan (Urgent maks. H-14): target site maju (misal X70 - 14 = X56), CP dipotong ceil(H / pembagi CE)
+ * - Cuti Percepatan (Urgent maks. H-14): target site maju (misal X70 - 14 = X56), CP dipotong tabel resmi pembagi (4 / 4,5 / 5) & aturan SOP (<= 0,5 -> 0; > 0,5 -> 1)
  * - COS (Cuti On Site): istirahat wajib di mess min. 1 hari (bukan X), sisa CP diuangkan, tanpa TRV & Lumpsum,
  *   hari berikutnya langsung masuk X1 periode baru
  * - Tabungan Hak Cuti Ekstra (earnedCE) & Stepper Ambil CE bebas pilih periode selama saldo mencukupi
@@ -19,7 +19,7 @@
  *     TRV 1 = 1 hr berangkat (TRV1 hijau) + 1 hr balik (TRV1 oranye) = 2 hr PP
  *     TRV 2 = 2 hr berangkat (TRV1, TRV2 hijau) + 2 hr balik (TRV1, TRV2 oranye) = 4 hr PP + Tiket Pesawat
  * - Bracket Cuti Tahunan (CT) Otomatis Berdasarkan Masa Kerja (12–15 hr)
- * - Master Uang Lumpsum 26 Kota dari Excel (Berangkat Hijau / Kembali Oranye) + Slot Mandiri P6, M8, Y, Z
+ * - Master Uang Lumpsum 26 Kota dari Excel (Berangkat Hijau / Kembali Oranye) + Slot Mandiri P6, P7, M8, M9, Y, Z
  * - Validasi SOP Penetapan & Perubahan POH (BJL-H-SOP-HRGA-005T)
  * - 19 Kode Status Resmi (kode.xlsx): OFF/S/DL (X lanjut), IS/A/I/IK/PH/TT/R (X terhenti tdk reset),
  *   CM (X reset X1), SL/SL+CP (jeda on-site; sekalian cuti H-14 & pasca-CP reset X1),
@@ -64,7 +64,7 @@
       rosterCode: initRoster,
       workPattern: d.workPattern,
       firstOffRefDate: d.firstOffRefDate || '',
-      extraLeaveRounding: d.extraLeaveRounding, // 'round' | 'floor' | 'ceil'
+      extraLeaveRounding: d.extraLeaveRounding, // 'sop_half_down' | 'round' | 'floor' | 'ceil'
       pohCity: d.pohCity,
       joinDate: d.joinDate,
       startDate: d.startDate,
@@ -188,20 +188,35 @@
     return { ...last, ...svc };
   }
 
+  function sopHalfDownRound(raw) {
+    // Ketentuan resmi BJL: <= 0,5 dibulatkan ke 0 (bawah), > 0,5 dibulatkan ke 1 (atas)
+    if (!Number.isFinite(raw) || raw <= 0) return 0;
+    const floored = Math.floor(raw + 1e-9);
+    const frac = raw - floored;
+    return floored + (frac > 0.5 + 1e-9 ? 1 : 0);
+  }
+
   function calcExtraLeaveDays(extendDays, divisor, mode) {
     if (!extendDays || extendDays <= 0 || !divisor) return { raw: 0, days: 0 };
     const raw = extendDays / divisor;
-    let days = Math.round(raw);
-    if (mode === 'floor') days = Math.floor(raw);
-    else if (mode === 'ceil') days = Math.ceil(raw);
+    let days;
+    if (mode === 'sop_half_down') days = sopHalfDownRound(raw);
+    else if (mode === 'floor') days = Math.floor(raw + 1e-9);
+    else if (mode === 'ceil') days = Math.ceil(raw - 1e-9);
+    else days = Math.round(raw);
     return { raw, days };
   }
 
   function calcEarlyLeaveDeduction(earlyDays, divisor) {
     if (!earlyDays || earlyDays <= 0 || !divisor) return { raw: 0, days: 0 };
     const raw = earlyDays / divisor;
-    const days = Math.ceil(raw); // Wajib pembulatan ke atas (roundup), misal 14/5 = 2.8 -> 3 hr
-    return { raw, days };
+    const divKey = String(Number(divisor));
+    const tbl = CFG.earlyLeaveTable && CFG.earlyLeaveTable[divKey];
+    if (tbl && Object.prototype.hasOwnProperty.call(tbl, String(earlyDays))) {
+      return { raw, days: Number(tbl[String(earlyDays)]) };
+    }
+    // Fallback resmi jika tidak ada di tabel: <= 0,5 -> 0, > 0,5 -> 1
+    return { raw, days: sopHalfDownRound(raw) };
   }
 
   function calcQuarantineCE(quarantineDays, divisor, mode) {
@@ -214,7 +229,7 @@
     return { rawDays: quarantineDays, effectiveDays, raw: ce.raw, days: ce.days };
   }
 
-  // ---------- CUSTOM LUMPSUM STORAGE (for P6, M8, Y, Z & overrides) ----------
+  // ---------- CUSTOM LUMPSUM STORAGE (for P6, P7, M8, M9, Y, Z & overrides) ----------
   function getCustomLumpsumStore() {
     try {
       const raw = localStorage.getItem(CUSTOM_LUMPSUM_KEY);
@@ -1252,7 +1267,7 @@
     if (!iso) {
       bar.innerHTML = `
         <div class="inspector-main">
-          <strong>Inspektor Tanggal &amp; 19 Kode Status BJL (v3.3):</strong> Klik tanggal mana saja di matriks untuk melihat rincian jadwal atau menerapkan override 19 kode status resmi (<strong>OFF/S/DL</strong> X lanjut; <strong>IS/A/I/IK/PH/TT/R</strong> X terhenti tdk reset; <strong>SL / SL+CP</strong> kontekstual; <strong>CM</strong> reset X1; <strong>KL/KS</strong> konversi CE 50% tanpa batas 42 hr; <strong>C/CI/CE/T/TRV</strong> manual) hingga beberapa hari berturut-turut.
+          <strong>Inspektor Tanggal &amp; 19 Kode Status BJL (v3.3.2):</strong> Klik tanggal mana saja di matriks untuk melihat rincian jadwal atau menerapkan override 19 kode status resmi (<strong>OFF/S/DL</strong> X lanjut; <strong>IS/A/I/IK/PH/TT/R</strong> X terhenti tdk reset; <strong>SL / SL+CP</strong> kontekstual; <strong>CM</strong> reset X1; <strong>KL/KS</strong> konversi CE 50% tanpa batas 42 hr; <strong>C/CI/CE/T/TRV</strong> manual) hingga beberapa hari berturut-turut.
         </div>
       `;
       return;
@@ -1452,7 +1467,7 @@
         : `${escapeHtml(cyc.trvZone.trvCode)}: <strong>${cyc.trvTotalDays} hr</strong> (${cyc.trvDepartDays} brgkt + ${cyc.trvReturnDays} balik)`;
 
       const cpMetaHtml = cyc.earlyLeaveDays > 0
-        ? `<div class="tc-flow-meta" style="color:#9A3412;">CP Efektif: <strong>${cyc.effectiveCpDays} hr</strong> (${cyc.baseCpDays} − ⌈${cyc.earlyLeaveDays}÷${String(cyc.rosterDivisor).replace('.', ',')}⌉=${cyc.earlyDeductionDays})</div>`
+        ? `<div class="tc-flow-meta" style="color:#9A3412;">CP Efektif: <strong>${cyc.effectiveCpDays} hr</strong> (${cyc.baseCpDays} − ${cyc.earlyDeductionDays} hr • ${cyc.earlyLeaveDays}÷${String(cyc.rosterDivisor).replace('.', ',')}=${cyc.earlyDeductionRaw.toFixed(2)})</div>`
         : `<div class="tc-flow-meta">${trvSummaryTxt}</div>`;
 
       return `
