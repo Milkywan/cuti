@@ -2,10 +2,10 @@
  * ============================================================================
  * PT BAJA JAYA LESTARI (BJL) — TIMESHEET, LEAVE & LUMPSUM ENGINE (bjl-module.js)
  * ============================================================================
- * Fitur Lengkap BJL v3.3.3 (Revisi DL Geser CP + TRV Editable Manual + Penomoran 18 Kode + Fix Rekap X Blok):
- * - DL di tengah Cuti Periodik (CP) otomatis menggeser sisa CP (contoh: CP1 CP2 DL1 DL2 CP3 CP4)
- * - Hari Travel (TRV Berangkat/Kembali) & fase cuti dapat diubah manual ke kode lain (contoh: CP14 TRV1 -> CP14 DL1 / CP14 TT1)
- * - Penomoran urut otomatis (1, 2, dst.) pada 18 kode status: S, IS, A, I, SL, IK, DL, C, CI, CE, T, TRV, R, KL, KS, PH, CM, TT (OFF tetap tanpa angka)
+ * Fitur Lengkap BJL v3.3.4 (Revisi DL Lanjut Nomor & Hitung X + Total X Termasuk OFF Site):
+ * - Penomoran DL (DL1, DL2, DL3...) berlanjut melewati CP/CT/TRV (hanya reset saat kembali X/OFF normal atau CM reset) dan dihitung bekerja sebagai X
+ * - Total X per bulan dan 1 tahun penuh menyertakan hari OFF di site (kategori lama berada di site)
+ * - DL di tengah Cuti Periodik (CP) otomatis menggeser sisa CP; Hari Travel (TRV) & fase cuti dapat diubah manual
  * - Perbaikan bug rekap jumlah X saat override 1 siklus blok penuh agar 100% identik dengan input 1 per 1 & sinkron di seluruh tabel/Excel
  * - Grade otomatis mengunci Siklus Roster:
  *     M5 ke atas (P5-P7, M5-M9, X1-X3, Y, Z) -> X56 (pembagi CE 4)
@@ -348,9 +348,15 @@
       'S', 'IS', 'A', 'I', 'SL', 'IK', 'DL', 'C', 'CI',
       'CE', 'T', 'TRV', 'R', 'KL', 'KS', 'PH', 'CM', 'TT'
     ]);
-    const seqState = { lastBase: null, count: 0 };
+    const seqState = { lastBase: null, count: 0, dlCount: 0 };
     const formatSeqCode = (baseCode) => {
       if (!NUMBERED_STATUS_CODES.has(baseCode)) return baseCode;
+      if (baseCode === 'DL') {
+        seqState.lastBase = 'DL';
+        seqState.dlCount += 1;
+        seqState.count = seqState.dlCount;
+        return `DL${seqState.dlCount}`;
+      }
       if (seqState.lastBase === baseCode) {
         seqState.count += 1;
       } else {
@@ -359,15 +365,17 @@
       }
       return `${baseCode}${seqState.count}`;
     };
-    const resetSeqCode = () => {
+    const resetSeqCode = (resetDl = false) => {
       seqState.lastBase = null;
       seqState.count = 0;
+      if (resetDl) seqState.dlCount = 0;
     };
 
     let curDate = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
     let cycleNum = 1;
     let remainingCT = Math.max(0, clampInt(state.annualLeaveBalance, 0, 60, ctBracket.days));
     let ceBalance = 0;
+    let carryOverDlDays = 0;
 
     while (curDate <= simEnd && cycleNum <= 30) {
       const locked = state.lockedCycles[cycleNum] || null;
@@ -393,10 +401,12 @@
         ? Math.max(1, baseTarget - earlyLeaveDays)
         : (baseTarget + extendDays);
 
-      let countedDays = 0;
-      let regularWorkDays = 0;
+      let countedDays = carryOverDlDays;
+      let regularWorkDays = carryOverDlDays;
       let extendWorkDays = 0;
-      let physicalWorkDays = 0;
+      let physicalWorkDays = carryOverDlDays;
+      let dlWorkDays = carryOverDlDays;
+      carryOverDlDays = 0;
       let siteOffDays = 0;
       let extendOffDays = 0;
       let resetCount = 0;
@@ -465,6 +475,7 @@
             // CM (Cuti Mess / Cuti On Site): X reset ke awal (X1 pada hari aktif berikutnya)
             const prevCount = countedDays;
             countedDays = 0;
+            seqState.dlCount = 0;
             if (!inResetBlock) {
               resetCount += 1;
               inResetBlock = true;
@@ -492,16 +503,22 @@
             if (ov.type === 'customOff') {
               siteOffDays += 1;
               if (isExtend) extendOffDays += 1;
+            } else if (ov.type === 'duty') {
+              dlWorkDays += 1;
+              physicalWorkDays += 1;
+              if (isExtend) extendWorkDays += 1;
+              else regularWorkDays += 1;
             }
             const displayCode = formatSeqCode(ovSpec.code);
             const extTag = (extendDays > 0 && countedDays > baseTarget) ? ` [Extend X${countedDays - baseTarget}]` : '';
-            const nextDetail = `${ovSpec.label} (${displayCode}) — Hitungan roster X lanjut (Hari ke-${countedDays}/${effectiveSiteTarget}${extTag})${ov.note ? ' • ' + ov.note : ''}`;
+            const nextDetail = `${ovSpec.label} (${displayCode}) — ${ov.type === 'duty' ? 'Dihitung bekerja sebagai X' : 'Hitungan roster X lanjut'} (Hari ke-${countedDays}/${effectiveSiteTarget}${extTag})${ov.note ? ' • ' + ov.note : ''}`;
             dayMap.set(iso, {
               date: new Date(curDate.getTime()),
               iso,
               cycle: cycleNum,
               kind: ov.type,
               code: displayCode,
+              isExtendCell: isExtend,
               isOverride: true,
               overrideType: ov.type,
               overrideNote: ov.note || '',
@@ -565,7 +582,7 @@
           }
         } else {
           inResetBlock = false;
-          resetSeqCode();
+          resetSeqCode(true);
           // Tentukan hari OFF berdasarkan Tanggal Acuan Hari OFF Pertama (jika diisi) atau step dari startDate
           let isPatternOff = false;
           if (firstOffRefDate) {
@@ -713,10 +730,11 @@
         const baseCode = ovSpec.isSickOffSite ? 'SL' : ovSpec.code;
         const displayCode = formatSeqCode(baseCode);
         if (ovSpec.isSickOffSite) postLeaveSlDays += 1;
+        if (ov.type === 'duty') carryOverDlDays += 1;
         pushLeaveDay(
           ovSpec.isSickOffSite ? 'sickOffSite' : ov.type,
           displayCode,
-          `${ovSpec.label} (${displayCode}) — Ubah manual pada slot ${slotLabel}${ov.note ? ' • ' + ov.note : ''}`,
+          `${ovSpec.label} (${displayCode}) — ${ov.type === 'duty' ? 'Dihitung bekerja sebagai X (lanjut ke siklus berikutnya) pada slot ' + slotLabel : 'Ubah manual pada slot ' + slotLabel}${ov.note ? ' • ' + ov.note : ''}`,
           { isOverride: true, overrideType: ov.type, overrideNote: ov.note || '', replacedSlot: slotLabel }
         );
         return true;
@@ -777,10 +795,11 @@
           if (ov && ov.type === 'duty') {
             const dlCode = formatSeqCode('DL');
             cpDlShiftDays += 1;
+            carryOverDlDays += 1;
             pushLeaveDay(
               'duty',
               dlCode,
-              `Dinas Luar (${dlCode}) di tengah Cuti Periodik — Jadwal CP bergeser ke hari berikutnya${ov.note ? ' • ' + ov.note : ''}`,
+              `Dinas Luar (${dlCode}) di tengah Cuti Periodik — Dihitung bekerja sebagai X (lanjut ke siklus berikutnya) & jadwal CP bergeser${ov.note ? ' • ' + ov.note : ''}`,
               { isOverride: true, overrideType: ov.type, overrideNote: ov.note || '', shiftedCp: true }
             );
             continue; // cpServed tidak bertambah sehingga CP tetap genap dan berlanjut CP3, CP4...
@@ -898,8 +917,10 @@
           regularWorkDays,
           extendWorkDays,
           physicalWorkDays,
+          dlWorkDays,
           siteOffDays,
           extendOffDays,
+          totalSiteX: physicalWorkDays + siteOffDays,
           departDate,
           leaveEndDate,
           returnSiteDate,
@@ -929,7 +950,7 @@
     // Build 12 x 31 matrix — sinkron 100% antara sel matriks, m.stats, dan totals
     const totals = {
       work: 0, regularWork: 0, extendWork: 0, extendOverSop: 0,
-      offSite: 0, extendOff: 0,
+      offSite: 0, extendOff: 0, totalSiteX: 0, dl: 0,
       trv: 0, cp: 0, cos: 0, ce: 0, ct: 0,
       kl: 0, ks: 0, sl: 0, cm: 0,
       overrides: 0, holidaysOnWork: 0
@@ -937,7 +958,7 @@
 
     const matrixMonths = months.map(({ year, month }) => {
       const dim = daysInMonth(year, month);
-      const stats = { work: 0, regularWork: 0, extendWork: 0, off: 0, trv: 0, cp: 0, cos: 0, ce: 0, ct: 0 };
+      const stats = { work: 0, regularWork: 0, extendWork: 0, off: 0, totalSiteX: 0, dl: 0, trv: 0, cp: 0, cos: 0, ce: 0, ct: 0 };
       const cells = [];
 
       for (let d = 1; d <= 31; d++) {
@@ -975,6 +996,16 @@
             totals.work++; totals.extendWork++; totals.extendOverSop++;
             if (hol) totals.holidaysOnWork++;
           }
+        } else if (entry.kind === 'duty') {
+          stats.dl++; totals.dl++;
+          if (entry.isExtendCell) {
+            stats.work++; stats.extendWork++;
+            totals.work++; totals.extendWork++;
+          } else {
+            stats.work++; stats.regularWork++;
+            totals.work++; totals.regularWork++;
+          }
+          if (hol) totals.holidaysOnWork++;
         } else if (entry.kind === 'offSite' || entry.kind === 'customOff') {
           stats.off++; totals.offSite++;
         } else if (entry.kind === 'extendOff') {
@@ -997,6 +1028,8 @@
         }
       }
 
+      stats.totalSiteX = stats.work + stats.off;
+
       return {
         year,
         month,
@@ -1005,6 +1038,8 @@
         stats
       };
     });
+
+    totals.totalSiteX = totals.work + totals.offSite;
 
     const visibleCycles = cycles.filter(c => c.departsInWindow);
     const totalLumpsumDepart = visibleCycles.reduce((s, c) => s + (c.lumpsum.depart.total || 0), 0);
@@ -1259,7 +1294,7 @@
         <div><strong>Grade / Roster:</strong> ${escapeHtml(state.employeeGrade)} → <strong>${escapeHtml(state.rosterCode)}</strong> (Terkunci • Pola ${escapeHtml(state.workPattern)}${sim.firstOffRefDate ? ' • Acuan OFF: ' + formatDateID(sim.firstOffRefDate, true) : ''})</div>
         <div><strong>POH / Travel:</strong> ${escapeHtml(state.pohCity)} (${escapeHtml(sim.trvSpec.trvCode)} — ${sim.trvSpec.trvDepart} brgkt + ${sim.trvSpec.trvReturn} balik = ${sim.trvSpec.trvDays} hr PP${sim.trvSpec.hasFlightTicket ? ' + Pesawat' : ''})</div>
         <div><strong>Join Date / Masa Kerja:</strong> ${formatDateID(sim.joinDate, true)} (${sim.ctBracket.years}t ${sim.ctBracket.months}b)</div>
-        <div><strong>Total Hari X / COS:</strong> ${sim.totals.work} hr (${sim.totals.regularWork} reg + ${sim.totals.extendWork} ext) • COS: ${sim.totals.cos} hr (Diuangkan: ${sim.totalCashedCpDays} hr)</div>
+        <div><strong>Total Hari X (Site) / COS:</strong> ${sim.totals.totalSiteX} hr (${sim.totals.work} kerja + ${sim.totals.offSite} OFF) • COS: ${sim.totals.cos} hr (Diuangkan: ${sim.totalCashedCpDays} hr)</div>
         <div><strong>Saldo CE / CT:</strong> CE ${sim.totalUsedCE}/${sim.totalEarnedCE} hr (Sisa ${sim.remainingCE}) • CT ${sim.usedCT}/${state.annualLeaveBalance} hr (Sisa ${sim.remainingCT})</div>
         <div><strong>Est. Lumpsum 12 Bln:</strong> ${sim.anyUnconfiguredLumpsum ? 'Tarif Grade Belum Diisi' : formatRp(sim.totalLumpsumAll)}</div>
       `;
@@ -1270,7 +1305,7 @@
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     const setHtml = (id, v) => { const el = document.getElementById(id); if (el) el.innerHTML = v; };
 
-    set('bjlKpiWorkVal', `${sim.totals.work} hr`);
+    set('bjlKpiWorkVal', `${sim.totals.totalSiteX} hr`);
     const sopAlertHtml = sim.overSopCyclesCount > 0
       ? ` <span class="bjl-sop-over-badge kpi-sop-alert">⚠️ SOP &gt;X${MAX_EXTEND_SOP} (${sim.overSopCyclesCount} prd)</span>`
       : '';
@@ -1279,7 +1314,7 @@
     if (sim.totals.kl + sim.totals.ks > 0) extraStatusBits.push(`KL/KS: ${sim.totals.kl + sim.totals.ks} hr`);
     if (sim.totals.cm > 0) extraStatusBits.push(`CM: ${sim.totals.cm} hr`);
     const extraStatusTxt = extraStatusBits.length ? ` • ${extraStatusBits.join(' • ')}` : '';
-    setHtml('bjlKpiWorkSub', `Reg: ${sim.totals.regularWork} hr • Ext: ${sim.totals.extendWork} hr • OFF: ${sim.totals.offSite} hr${extraStatusTxt}${sopAlertHtml}`);
+    setHtml('bjlKpiWorkSub', `Kerja: ${sim.totals.work} hr (${sim.totals.regularWork} reg + ${sim.totals.extendWork} ext) • OFF Site: ${sim.totals.offSite} hr${extraStatusTxt}${sopAlertHtml}`);
 
     set('bjlKpiCpVal', sim.totals.cos > 0 ? `${sim.totals.cp} hr + ${sim.totals.cos} COS` : `${sim.totals.cp} hr`);
     const cosSub = sim.totalCosCycles > 0 ? ` • Diuangkan: ${sim.totalCashedCpDays} hr` : '';
@@ -1311,7 +1346,7 @@
     const meta = document.getElementById('bjlMatrixMeta');
     if (meta) {
       const offRefTxt = sim.firstOffRefDate ? ` • Acuan OFF: ${formatDateID(sim.firstOffRefDate, true)}` : '';
-      meta.textContent = `Grade ${state.employeeGrade} → Roster ${state.rosterCode} (Pola ${state.workPattern}${offRefTxt}) • POH ${state.pohCity} (${sim.trvSpec.trvCode}: ${sim.trvSpec.trvDepart}+${sim.trvSpec.trvReturn}=${sim.trvSpec.trvDays} hr PP) • Total X: ${sim.totals.work} hr (${sim.totals.regularWork} reg + ${sim.totals.extendWork} ext) • Klik tanggal untuk detail / override`;
+      meta.textContent = `Grade ${state.employeeGrade} → Roster ${state.rosterCode} (Pola ${state.workPattern}${offRefTxt}) • POH ${state.pohCity} (${sim.trvSpec.trvCode}: ${sim.trvSpec.trvDepart}+${sim.trvSpec.trvReturn}=${sim.trvSpec.trvDays} hr PP) • Total X (Site): ${sim.totals.totalSiteX} hr (${sim.totals.work} kerja + ${sim.totals.offSite} OFF) • Klik tanggal untuk detail / override`;
     }
 
     const ovCount = Object.keys(state.manualOverrides || {}).length;
@@ -1324,7 +1359,7 @@
 
     let html = '<thead><tr><th class="col-month">Bulan</th>';
     for (let d = 1; d <= 31; d++) html += `<th>${d}</th>`;
-    html += '<th class="col-sum" title="Total Hari Kerja X (Reguler + Extend)">X</th><th class="col-sum">CP</th><th class="col-sum" title="Cuti On Site (Mess, bukan X)">COS</th><th class="col-sum">TRV</th><th class="col-sum">CE</th><th class="col-sum">CT</th></tr></thead><tbody>';
+    html += '<th class="col-sum" title="Total Hari di Site X (Hari Kerja + DL + OFF Site)">X</th><th class="col-sum">CP</th><th class="col-sum" title="Cuti On Site (Mess, bukan X)">COS</th><th class="col-sum">TRV</th><th class="col-sum">CE</th><th class="col-sum">CT</th></tr></thead><tbody>';
 
     sim.months.forEach(m => {
       html += `<tr><td class="col-month">${escapeHtml(m.label)}</td>`;
@@ -1342,11 +1377,11 @@
           : '';
         html += `<td class="${classes.join(' ')}" style="${style}" ${cell.iso ? `data-iso="${cell.iso}"` : ''} title="${escapeHtml(title)}">${escapeHtml(cell.code || '')}</td>`;
       });
-      const xTitle = `Total X: ${m.stats.work} hr (Reguler ${m.stats.regularWork} + Extend ${m.stats.extendWork})`;
-      html += `<td class="col-sum" title="${escapeHtml(xTitle)}">${m.stats.work}</td><td class="col-sum">${m.stats.cp}</td><td class="col-sum">${m.stats.cos}</td><td class="col-sum">${m.stats.trv}</td><td class="col-sum">${m.stats.ce}</td><td class="col-sum">${m.stats.ct}</td></tr>`;
+      const xTitle = `Total X (Site): ${m.stats.totalSiteX} hr (${m.stats.work} kerja [${m.stats.regularWork} reg + ${m.stats.extendWork} ext] + ${m.stats.off} OFF)`;
+      html += `<td class="col-sum" title="${escapeHtml(xTitle)}">${m.stats.totalSiteX}</td><td class="col-sum">${m.stats.cp}</td><td class="col-sum">${m.stats.cos}</td><td class="col-sum">${m.stats.trv}</td><td class="col-sum">${m.stats.ce}</td><td class="col-sum">${m.stats.ct}</td></tr>`;
     });
 
-    html += `<tr class="total-row"><td class="col-month">TOTAL</td><td colspan="31" style="text-align:right;padding-right:10px;font-weight:600;color:#475569;">12 Bln • ${sim.visibleCycles.length} Periode • Total X: ${sim.totals.work} hr (${sim.totals.regularWork} reg + ${sim.totals.extendWork} ext) • ${sim.totals.offSite} OFF • COS Diuangkan: ${sim.totalCashedCpDays} hr • ${sim.totals.holidaysOnWork} Tgl Merah Kerja</td><td class="col-sum">${sim.totals.work}</td><td class="col-sum">${sim.totals.cp}</td><td class="col-sum">${sim.totals.cos}</td><td class="col-sum">${sim.totals.trv}</td><td class="col-sum">${sim.totals.ce}</td><td class="col-sum">${sim.totals.ct}</td></tr>`;
+    html += `<tr class="total-row"><td class="col-month">TOTAL</td><td colspan="31" style="text-align:right;padding-right:10px;font-weight:600;color:#475569;">12 Bln • ${sim.visibleCycles.length} Periode • Total X (Site): ${sim.totals.totalSiteX} hr (${sim.totals.work} kerja + ${sim.totals.offSite} OFF) • COS Diuangkan: ${sim.totalCashedCpDays} hr • ${sim.totals.holidaysOnWork} Tgl Merah Kerja</td><td class="col-sum">${sim.totals.totalSiteX}</td><td class="col-sum">${sim.totals.cp}</td><td class="col-sum">${sim.totals.cos}</td><td class="col-sum">${sim.totals.trv}</td><td class="col-sum">${sim.totals.ce}</td><td class="col-sum">${sim.totals.ct}</td></tr>`;
     html += '</tbody>';
     table.innerHTML = html;
 
@@ -1367,7 +1402,7 @@
     if (!iso) {
       bar.innerHTML = `
         <div class="inspector-main">
-          <strong>Inspektor Tanggal &amp; 19 Kode Status BJL (v3.3.3):</strong> Klik tanggal mana saja di matriks (termasuk slot <strong>CP</strong> &amp; <strong>TRV</strong>) untuk override 19 kode resmi: <strong>DL</strong> di tengah <strong>CP</strong> menggeser sisa CP (<code>CP1 CP2 DL1 DL2 CP3 CP4</code>); <strong>TRV</strong> bisa diubah manual (<code>CP14 DL1</code> / <code>CP14 TT1</code>); 18 kode bernomor otomatis (<code>1, 2, dst.</code>, kecuali <code>OFF</code>).
+          <strong>Inspektor Tanggal &amp; 19 Kode Status BJL (v3.3.4):</strong> Klik tanggal mana saja di matriks (termasuk slot <strong>CP</strong> &amp; <strong>TRV</strong>) untuk override 19 kode resmi: <strong>DL</strong> di tengah <strong>CP</strong> menggeser sisa CP (<code>CP1 CP2 DL1 DL2 CP3 CP4</code>); <strong>TRV</strong> bisa diubah manual (<code>CP14 DL1</code> / <code>CP14 TT1</code>); 18 kode bernomor otomatis (<code>1, 2, dst.</code>, kecuali <code>OFF</code>).
         </div>
       `;
       return;
@@ -1563,8 +1598,8 @@
             : `${cyc.baseTarget}`);
 
       const totalXLine = cyc.extendWorkDays > 0
-        ? `Total X: <strong>${cyc.physicalWorkDays} hr</strong> (${cyc.regularWorkDays} reg + ${cyc.extendWorkDays} ext) • ${cyc.siteOffDays} OFF`
-        : `Total X: <strong>${cyc.physicalWorkDays} hr</strong> • ${cyc.siteOffDays} OFF`;
+        ? `Total X (Site): <strong>${cyc.totalSiteX} hr</strong> (${cyc.physicalWorkDays} kerja [${cyc.regularWorkDays} reg + ${cyc.extendWorkDays} ext] + ${cyc.siteOffDays} OFF)`
+        : `Total X (Site): <strong>${cyc.totalSiteX} hr</strong> (${cyc.physicalWorkDays} kerja + ${cyc.siteOffDays} OFF)`;
 
       const trvSummaryTxt = cyc.cosEnabled
         ? `TRV: <strong>0 hr</strong> (COS di mess)`
@@ -1674,7 +1709,7 @@
     // Grand total row
     tbody.innerHTML += `
       <tr class="total-row">
-        <td colspan="10" style="text-align:right;font-weight:700;">TOTAL ESTIMASI LUMPSUM (${sim.visibleCycles.length} PERIODE • TOTAL X: ${sim.totals.work} HR • CE: ${sim.totalUsedCE}/${sim.totalEarnedCE} HR • COS DIUANGKAN: ${sim.totalCashedCpDays} HR):</td>
+        <td colspan="10" style="text-align:right;font-weight:700;">TOTAL ESTIMASI LUMPSUM (${sim.visibleCycles.length} PERIODE • TOTAL X (SITE): ${sim.totals.totalSiteX} HR [${sim.totals.work} KERJA + ${sim.totals.offSite} OFF] • CE: ${sim.totalUsedCE}/${sim.totalEarnedCE} HR • COS DIUANGKAN: ${sim.totalCashedCpDays} HR):</td>
         <td><strong style="color:#065F46;">${sim.anyUnconfiguredLumpsum ? 'Sebagian Kosong' : formatRp(sim.totalLumpsumDepart)}</strong></td>
         <td>
           <strong style="color:#9A3412;">${sim.anyUnconfiguredLumpsum ? 'Sebagian Kosong' : formatRp(sim.totalLumpsumReturn)}</strong>
@@ -1919,7 +1954,7 @@
       ws.getRow(2).height = 20;
 
       ws.mergeCells('A3:AL3');
-      ws.getCell('A3').value = `POH: ${state.pohCity} (${sim.trvSpec.trvCode} — ${sim.trvSpec.trvDepart}+${sim.trvSpec.trvReturn}=${sim.trvSpec.trvDays} hr PP, ${sim.trvSpec.hasFlightTicket ? 'Tiket Pesawat' : 'Non-Pesawat'}) | Total X: ${sim.totals.work} hr (${sim.totals.regularWork} reg + ${sim.totals.extendWork} ext) | COS Diuangkan: ${sim.totalCashedCpDays} hr | Saldo CE: ${sim.totalUsedCE}/${sim.totalEarnedCE} hr (Sisa ${sim.remainingCE} hr)`;
+      ws.getCell('A3').value = `POH: ${state.pohCity} (${sim.trvSpec.trvCode} — ${sim.trvSpec.trvDepart}+${sim.trvSpec.trvReturn}=${sim.trvSpec.trvDays} hr PP, ${sim.trvSpec.hasFlightTicket ? 'Tiket Pesawat' : 'Non-Pesawat'}) | Total X (Site): ${sim.totals.totalSiteX} hr (${sim.totals.work} kerja + ${sim.totals.offSite} OFF) | COS Diuangkan: ${sim.totalCashedCpDays} hr | Saldo CE: ${sim.totalUsedCE}/${sim.totalEarnedCE} hr (Sisa ${sim.remainingCE} hr)`;
       ws.getCell('A3').font = { name: 'Calibri', size: 9.5, color: { argb: 'FF475569' } };
       ws.getRow(3).height = 18;
       ws.getRow(4).height = 6;
@@ -1957,7 +1992,7 @@
           };
         });
 
-        [mRow.stats.work, mRow.stats.cp, mRow.stats.cos, mRow.stats.trv, mRow.stats.ce, mRow.stats.ct].forEach((val, sIdx) => {
+        [mRow.stats.totalSiteX, mRow.stats.cp, mRow.stats.cos, mRow.stats.trv, mRow.stats.ce, mRow.stats.ct].forEach((val, sIdx) => {
           const sc = row.getCell(33 + sIdx);
           sc.value = val;
           sc.font = { name: 'Calibri', size: 10, bold: true };
@@ -1970,8 +2005,8 @@
       totRow.height = 23;
       totRow.getCell(1).value = 'TOTAL';
       ws.mergeCells(totIdx, 2, totIdx, 32);
-      totRow.getCell(2).value = `12 Bulan (${sim.visibleCycles.length} Periode • Total X: ${sim.totals.work} hr [${sim.totals.regularWork} reg + ${sim.totals.extendWork} ext] • ${sim.totals.offSite} OFF • COS Diuangkan: ${sim.totalCashedCpDays} hr)`;
-      totRow.getCell(33).value = { formula: `SUM(AG6:AG${totIdx - 1})`, result: sim.totals.work };
+      totRow.getCell(2).value = `12 Bulan (${sim.visibleCycles.length} Periode • Total X (Site): ${sim.totals.totalSiteX} hr [${sim.totals.work} kerja + ${sim.totals.offSite} OFF] • COS Diuangkan: ${sim.totalCashedCpDays} hr)`;
+      totRow.getCell(33).value = { formula: `SUM(AG6:AG${totIdx - 1})`, result: sim.totals.totalSiteX };
       totRow.getCell(34).value = { formula: `SUM(AH6:AH${totIdx - 1})`, result: sim.totals.cp };
       totRow.getCell(35).value = { formula: `SUM(AI6:AI${totIdx - 1})`, result: sim.totals.cos };
       totRow.getCell(36).value = { formula: `SUM(AJ6:AJ${totIdx - 1})`, result: sim.totals.trv };
@@ -2033,7 +2068,7 @@
           status: cyc.isLocked ? 'Terkunci' : 'Proyeksi',
           roster: `${cyc.rosterCode} (${cyc.workPattern})`,
           site: `${formatDateID(cyc.siteStart, true)} – ${formatDateID(cyc.siteEnd, true)}`,
-          totX: cyc.physicalWorkDays,
+          totX: cyc.totalSiteX,
           ext: cyc.extendDays,
           sop: cyc.isExtendOverSop ? `Melebihi SOP (+${cyc.overSopExtendDays} hr)` : 'Sesuai SOP (≤42 hr)',
           early: cyc.earlyLeaveDays > 0 ? `H-${cyc.earlyLeaveDays}` : '0',
@@ -2074,7 +2109,7 @@
         const lastR = sim.visibleCycles.length + 1;
         const sumR = ws2.addRow({
           periode: 'TOTAL',
-          totX: { formula: `SUM(E2:E${lastR})`, result: sim.visibleCycles.reduce((s, c) => s + c.physicalWorkDays, 0) },
+          totX: { formula: `SUM(E2:E${lastR})`, result: sim.visibleCycles.reduce((s, c) => s + c.totalSiteX, 0) },
           klks: { formula: `SUM(J2:J${lastR})`, result: sim.totalQuarantineDays },
           qCe: { formula: `SUM(K2:K${lastR})`, result: sim.totalEarnedCEFromQuarantine },
           sl: { formula: `SUM(L2:L${lastR})`, result: sim.visibleCycles.reduce((s, c) => s + c.totalSlDays, 0) },

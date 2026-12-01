@@ -1,9 +1,17 @@
-# Timesheet & Leave Simulator Suite (v3.3.3 — Multi-Company PT KAN & PT BJL)
+# Timesheet & Leave Simulator Suite (v3.3.4 — Multi-Company PT KAN & PT BJL)
 
 Aplikasi web modular berbasis browser (tanpa backend) untuk simulasi jadwal roster, cuti, hari travel, P.O.H, uang Lumpsum, kunci periode (history lock), 19 kode status kehadiran/cuti resmi, override multi-hari, ekspor Excel (`.xlsx`), dan cetak PDF A4 Landscape untuk dua entitas perusahaan:
 
 1. **PT Baja Jaya Lestari (BJL)** — Roster Site `X56` / `X63` / `X70` (otomatis terkunci oleh **Grade**), pola kerja `13:1` / `6:1` / `2:1` (dengan **Tanggal Acuan Hari OFF Pertama** per karyawan), **19 Kode Status Resmi (`kode.xlsx`)** termasuk `SL`/`SL+CP` kontekstual, konversi Karantina `KL`/`KS` ke `CE` 50% tanpa batas 42 hari, reset `CM`, **COS (Cuti On Site)** di mess min. 1 hari dengan sisa CP diuangkan, **Cuti Percepatan** hingga `H-14` (tabel resmi pembagi `4` / `4,5` / `5` dengan pembulatan SOP BJL `≤ 0,5 → 0; > 0,5 → 1`), **Extend On-Site** reset `X1–X42` blok warna gelap (`X43+` merah gelap peringatan batas SOP) + total hari `X`, Tabungan Hak Cuti Ekstra (`earnedCE`) + stepper **Ambil CE** bebas periode, Hari Travel PP (`TRV 0`, `TRV 1` = 1+1 hr `TRV1`, `TRV 2` = 2+2 hr `TRV1`–`TRV2`), Bracket CT Masa Kerja (`12–15 hr`), Master Tarif Lumpsum 26 Kota + Input Mandiri Grade `P6`, `P7`, `M8`, `M9`, `Y`, `Z`, validasi SOP POH `BJL-H-SOP-HRGA-005T`, serta **Export Excel 5 Sheet**.
 2. **PT Kalimantan Agro Nusantara (KAN)** — Fitur lengkap v2.0 dipertahankan 100% utuh: Roster `5:2`, Tabungan & Carry-Over `TC`, Profil P.O.H Ring 1/2/3, Kunci Periode, Durasi Fleksibel per Periode, Override Manual (`S`/`I`/`DL`/`A`/`OFF*`), Libur Nasional 2025–2027, dan Export Excel `.xlsx`.
+
+## Ringkasan Pembaruan Modul BJL (v3.3.3 → v3.3.4)
+
+1. **Penomoran `DL` Berlanjut & Dihitung Bekerja sebagai `X`:**
+   - Penomoran `DL` (`DL1, DL2, DL3...`) kini terus berlanjut melewati `CP`, `CT`, `CE`, maupun `TRV` (contoh: `DL1–DL2` pada 8–9 Okt di tengah `CP`, lalu `CP4–CP14` & `CT1–CT2`, kemudian lanjut `DL3–DL11` pada 23–31 Okt). Hanya reset saat kembali masuk kerja reguler `X`/`OFF` atau terkena reset `CM`.
+   - Seluruh hari Dinas Luar (`DL`) dihitung sudah bekerja sebagai `X` (termasuk `DL` yang dijalankan saat fase cuti/TRV terbawa ke hitungan `X` siklus berikutnya, sehingga setelah `TRV1–TRV2` pada 1–2 Nov, tanggal 3 Nov otomatis melanjutkan ke **`X12`**).
+2. **Rekap Total `X` Bulanan & 1 Tahun Penuh Menyertakan Hari `OFF` Site:**
+   - Kolom total `X` pada setiap baris bulan dan baris `TOTAL` 1 tahun penuh (serta KPI Card, ringkasan periode, dan Export Excel) kini menghitung **hari kerja + `DL` + hari `OFF` di site** sebagai bagian dari total lama berada di site.
 
 ## Ringkasan Pembaruan Modul BJL (v3.3.2 → v3.3.3)
 
