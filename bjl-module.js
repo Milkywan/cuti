@@ -684,16 +684,17 @@
           );
         }
         // Phase 3: Cuti Periodik (CP)
-        for (let i = 1; i <= actualCpDays; i++) {
-          const earlyTag = slEarlyTriggered
-            ? ` [SL+CP Syarat H-${earlyLeaveDays} — sekalian cuti, potong ${earlyDeductionDays} hr dari ${baseCpDays} hr; sisa SL pasca-CP lanjut SL1...]`
-            : (earlyLeaveDays > 0 ? ` [Percepatan H-${earlyLeaveDays}, potong ${earlyDeductionDays} hr dari ${baseCpDays} hr]` : '');
-          pushLeaveDay(
-            'periodicLeave',
-            CFG.codes.periodicLeave,
-            `Cuti Periodik (${rosterCode}) hari ke-${i} dari ${actualCpDays}${earlyTag}`
-          );
-        }
+// SESUDAH
+for (let i = 1; i <= actualCpDays; i++) {
+  const earlyTag = slEarlyTriggered
+    ? ` [SL+CP Syarat H-${earlyLeaveDays} — sekalian cuti, potong ${earlyDeductionDays} hr dari ${baseCpDays} hr; sisa SL pasca-CP lanjut SL1...]`
+    : (earlyLeaveDays > 0 ? ` [Percepatan H-${earlyLeaveDays}, potong ${earlyDeductionDays} hr dari ${baseCpDays} hr]` : '');
+  pushLeaveDay(
+    'periodicLeave',
+    `${CFG.codes.periodicLeave}${i}`,
+    `Cuti Periodik ${CFG.codes.periodicLeave}${i} (${rosterCode}) hari ke-${i} dari ${actualCpDays}${earlyTag}`
+  );
+}
         // Phase 4: Cuti Ekstra (CE) — sesuai pengambilan stepper Ambil CE
         for (let i = 1; i <= actualCE; i++) {
           pushLeaveDay(
