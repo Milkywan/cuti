@@ -2,7 +2,11 @@
  * ============================================================================
  * PT BAJA JAYA LESTARI (BJL) — TIMESHEET, LEAVE & LUMPSUM ENGINE (bjl-module.js)
  * ============================================================================
- * Fitur Lengkap BJL v3.3.2 (Tabel Resmi Jabatan X56/X63/X70 + Pembagi Percepatan SOP + 19 Kode Status):
+ * Fitur Lengkap BJL v3.3.3 (Revisi DL Geser CP + TRV Editable Manual + Penomoran 18 Kode + Fix Rekap X Blok):
+ * - DL di tengah Cuti Periodik (CP) otomatis menggeser sisa CP (contoh: CP1 CP2 DL1 DL2 CP3 CP4)
+ * - Hari Travel (TRV Berangkat/Kembali) & fase cuti dapat diubah manual ke kode lain (contoh: CP14 TRV1 -> CP14 DL1 / CP14 TT1)
+ * - Penomoran urut otomatis (1, 2, dst.) pada 18 kode status: S, IS, A, I, SL, IK, DL, C, CI, CE, T, TRV, R, KL, KS, PH, CM, TT (OFF tetap tanpa angka)
+ * - Perbaikan bug rekap jumlah X saat override 1 siklus blok penuh agar 100% identik dengan input 1 per 1 & sinkron di seluruh tabel/Excel
  * - Grade otomatis mengunci Siklus Roster:
  *     M5 ke atas (P5-P7, M5-M9, X1-X3, Y, Z) -> X56 (pembagi CE 4)
  *     M3 & M4 (S4, P3-P4, M3-M4)             -> X63 (pembagi CE 4,5)
@@ -333,17 +337,39 @@
     const windowStart = new Date(months[0].year, months[0].month, 1);
     const lastM = months[months.length - 1];
     const windowEnd = new Date(lastM.year, lastM.month, daysInMonth(lastM.year, lastM.month));
-    const simEnd = addDays(windowEnd, 180);
+    // Perluas horizon simulasi agar override blok 1 siklus penuh (56–90+ hari) tidak memutus sisa 12 bulan
+    const simEnd = addDays(windowEnd, 730);
 
     const dayMap = new Map();
     const cycles = [];
+
+    // 18 kode status yang wajib bernomor urut (1, 2, dst.) saat berurutan — hanya OFF yang tetap tanpa angka
+    const NUMBERED_STATUS_CODES = new Set([
+      'S', 'IS', 'A', 'I', 'SL', 'IK', 'DL', 'C', 'CI',
+      'CE', 'T', 'TRV', 'R', 'KL', 'KS', 'PH', 'CM', 'TT'
+    ]);
+    const seqState = { lastBase: null, count: 0 };
+    const formatSeqCode = (baseCode) => {
+      if (!NUMBERED_STATUS_CODES.has(baseCode)) return baseCode;
+      if (seqState.lastBase === baseCode) {
+        seqState.count += 1;
+      } else {
+        seqState.lastBase = baseCode;
+        seqState.count = 1;
+      }
+      return `${baseCode}${seqState.count}`;
+    };
+    const resetSeqCode = () => {
+      seqState.lastBase = null;
+      seqState.count = 0;
+    };
 
     let curDate = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
     let cycleNum = 1;
     let remainingCT = Math.max(0, clampInt(state.annualLeaveBalance, 0, 60, ctBracket.days));
     let ceBalance = 0;
 
-    while (curDate <= simEnd && cycleNum <= 12) {
+    while (curDate <= simEnd && cycleNum <= 30) {
       const locked = state.lockedCycles[cycleNum] || null;
       const rosterCode = locked ? locked.rosterCode : state.rosterCode;
       const workPattern = locked ? locked.workPattern : state.workPattern;
@@ -374,12 +400,13 @@
       let siteOffDays = 0;
       let extendOffDays = 0;
       let resetCount = 0;
+      let inResetBlock = false;
       let cmDays = 0;
       let klDays = 0;
       let ksDays = 0;
       let onSiteSlDays = 0;
       let postLeaveSlDays = 0;
-      let slSeqOnSite = 0;
+      let cpDlShiftDays = 0;
       let slEarlyTriggered = false;
       let slEarlyTriggerDate = null;
       let patternStep = 0; // dipakai jika firstOffRefDate tidak diisi
@@ -396,6 +423,7 @@
 
           // Kasus khusus SL+CP (Sakit Luar Site + Sekalian Cuti syarat H-14)
           if (ovSpec.triggersEarlyLeave) {
+            inResetBlock = false;
             const remainingToBase = baseTarget - countedDays;
             if (remainingToBase <= MAX_EARLY_LEAVE) {
               // Memenuhi syarat H-14! Sekalian dicutikan mulai hari ini
@@ -410,23 +438,23 @@
                 extendDays = Math.max(0, countedDays - baseTarget);
                 effectiveSiteTarget = countedDays;
               }
-              slSeqOnSite = 0;
+              resetSeqCode();
               break; // Keluar dari Phase 1 → langsung masuk fase cuti (CP lalu SL1... pasca-CP → X1)
             } else {
               // Belum memenuhi H-14 → diperlakukan sebagai SL reguler on-site (X terhenti, tdk reset)
-              slSeqOnSite += 1;
+              const slCode = formatSeqCode('SL');
               onSiteSlDays += 1;
               dayMap.set(iso, {
                 date: new Date(curDate.getTime()),
                 iso,
                 cycle: cycleNum,
                 kind: 'sickOffSite',
-                code: `SL${slSeqOnSite}`,
+                code: slCode,
                 isOverride: true,
                 overrideType: ov.type,
                 overrideNote: ov.note || '',
                 holiday: getHoliday(iso),
-                detail: `Sakit Luar Site (SL${slSeqOnSite}) — ⚠️ Belum memenuhi syarat H-14 (sisa target ${remainingToBase} hr > ${MAX_EARLY_LEAVE} hr), diperlakukan sebagai SL reguler: X terhenti di X${countedDays} (tidak reset ke X1)${ov.note ? ' • ' + ov.note : ''}`
+                detail: `Sakit Luar Site (${slCode}) — ⚠️ Belum memenuhi syarat H-14 (sisa target ${remainingToBase} hr > ${MAX_EARLY_LEAVE} hr), diperlakukan sebagai SL reguler: X terhenti di X${countedDays} (tidak reset ke X1)${ov.note ? ' • ' + ov.note : ''}`
               });
               curDate = addDays(curDate, 1);
               continue;
@@ -435,37 +463,45 @@
 
           if (ovSpec.resetsRosterX) {
             // CM (Cuti Mess / Cuti On Site): X reset ke awal (X1 pada hari aktif berikutnya)
-            slSeqOnSite = 0;
             const prevCount = countedDays;
             countedDays = 0;
-            resetCount += 1;
+            if (!inResetBlock) {
+              resetCount += 1;
+              inResetBlock = true;
+            }
             if (ov.type === 'cutiMess') cmDays += 1;
             if (!firstOffRefDate) patternStep = 0;
+            const displayCode = formatSeqCode(ovSpec.code);
             dayMap.set(iso, {
               date: new Date(curDate.getTime()),
               iso,
               cycle: cycleNum,
               kind: ov.type,
-              code: ovSpec.code,
+              code: displayCode,
               isOverride: true,
               overrideType: ov.type,
               resetsRosterX: true,
               overrideNote: ov.note || '',
               holiday: getHoliday(iso),
-              detail: `${ovSpec.label} — Hitungan X di-reset ke awal (dari X${prevCount} → mulai ulang X1 pada hari aktif berikutnya)${ov.note ? ' • ' + ov.note : ''}`
+              detail: `${ovSpec.label} (${displayCode}) — Hitungan X di-reset ke awal (dari X${prevCount} → mulai ulang X1 pada hari aktif berikutnya)${ov.note ? ' • ' + ov.note : ''}`
             });
           } else if (ovSpec.countsAsSite) {
             // OFF, S (Sakit SKD), DL (Dinas Luar) -> X Lanjut
-            slSeqOnSite = 0;
+            inResetBlock = false;
             countedDays += 1;
+            if (ov.type === 'customOff') {
+              siteOffDays += 1;
+              if (isExtend) extendOffDays += 1;
+            }
+            const displayCode = formatSeqCode(ovSpec.code);
             const extTag = (extendDays > 0 && countedDays > baseTarget) ? ` [Extend X${countedDays - baseTarget}]` : '';
-            const nextDetail = `${ovSpec.label} — Hitungan roster X lanjut (Hari ke-${countedDays}/${effectiveSiteTarget}${extTag})${ov.note ? ' • ' + ov.note : ''}`;
+            const nextDetail = `${ovSpec.label} (${displayCode}) — Hitungan roster X lanjut (Hari ke-${countedDays}/${effectiveSiteTarget}${extTag})${ov.note ? ' • ' + ov.note : ''}`;
             dayMap.set(iso, {
               date: new Date(curDate.getTime()),
               iso,
               cycle: cycleNum,
               kind: ov.type,
-              code: ovSpec.code,
+              code: displayCode,
               isOverride: true,
               overrideType: ov.type,
               overrideNote: ov.note || '',
@@ -475,57 +511,61 @@
             patternStep = (patternStep + 1) % cycleLen;
           } else if (ovSpec.convertsToCE) {
             // KL (Karantina Labuha) & KS (Karantina Site): X terhenti tdk reset, dikonversi ke CE (50% ÷ pembagi CE, tanpa batas 42 hr)
-            slSeqOnSite = 0;
+            inResetBlock = false;
             if (ov.type === 'quarantineLabuha') klDays += 1;
             else ksDays += 1;
             const qNum = klDays + ksDays;
+            const displayCode = formatSeqCode(ovSpec.code);
             dayMap.set(iso, {
               date: new Date(curDate.getTime()),
               iso,
               cycle: cycleNum,
               kind: ov.type,
-              code: ovSpec.code,
+              code: displayCode,
               isOverride: true,
               overrideType: ov.type,
               convertsToCE: true,
               overrideNote: ov.note || '',
               holiday: getHoliday(iso),
-              detail: `${ovSpec.label} — Hari karantina ke-${qNum} (X tertahan di X${countedDays}/${effectiveSiteTarget}; konversi 50% ÷ ${String(rosterSpec.extraLeaveDivisor).replace('.', ',')} ke CE tanpa batas 42 hr)${ov.note ? ' • ' + ov.note : ''}`
+              detail: `${ovSpec.label} (${displayCode}) — Hari karantina ke-${qNum} (X tertahan di X${countedDays}/${effectiveSiteTarget}; konversi 50% ÷ ${String(rosterSpec.extraLeaveDivisor).replace('.', ',')} ke CE tanpa batas 42 hr)${ov.note ? ' • ' + ov.note : ''}`
             });
           } else if (ovSpec.isSickOffSite) {
             // SL (Sakit di Luar Site) di tengah masa on-site: SL1, SL2... X terhenti, tdk reset ke X1 (masuk lagi lanjut X berikutnya)
-            slSeqOnSite += 1;
+            inResetBlock = false;
+            const slCode = formatSeqCode('SL');
             onSiteSlDays += 1;
             dayMap.set(iso, {
               date: new Date(curDate.getTime()),
               iso,
               cycle: cycleNum,
               kind: 'sickOffSite',
-              code: `SL${slSeqOnSite}`,
+              code: slCode,
               isOverride: true,
               overrideType: ov.type,
               overrideNote: ov.note || '',
               holiday: getHoliday(iso),
-              detail: `Sakit di Luar Site (SL${slSeqOnSite}) — X terhenti di X${countedDays}/${effectiveSiteTarget} (tidak reset ke X1; masuk site kembali lanjut X${countedDays + 1})${ov.note ? ' • ' + ov.note : ''}`
+              detail: `Sakit di Luar Site (${slCode}) — X terhenti di X${countedDays}/${effectiveSiteTarget} (tidak reset ke X1; masuk site kembali lanjut X${countedDays + 1})${ov.note ? ' • ' + ov.note : ''}`
             });
           } else {
             // IS, A, I, IK, PH, TT, R, serta C/CI/CE/T/TRV manual: X terhenti, tdk reset ke X1
-            slSeqOnSite = 0;
+            inResetBlock = false;
+            const displayCode = formatSeqCode(ovSpec.code);
             dayMap.set(iso, {
               date: new Date(curDate.getTime()),
               iso,
               cycle: cycleNum,
               kind: ov.type,
-              code: ovSpec.code,
+              code: displayCode,
               isOverride: true,
               overrideType: ov.type,
               overrideNote: ov.note || '',
               holiday: getHoliday(iso),
-              detail: `${ovSpec.label} — ${ovSpec.actionSummary || 'X terhenti, tidak reset ke X1'} (Tertahan di X${countedDays}/${effectiveSiteTarget})${ov.note ? ' • ' + ov.note : ''}`
+              detail: `${ovSpec.label} (${displayCode}) — ${ovSpec.actionSummary || 'X terhenti, tidak reset ke X1'} (Tertahan di X${countedDays}/${effectiveSiteTarget})${ov.note ? ' • ' + ov.note : ''}`
             });
           }
         } else {
-          slSeqOnSite = 0;
+          inResetBlock = false;
+          resetSeqCode();
           // Tentukan hari OFF berdasarkan Tanggal Acuan Hari OFF Pertama (jika diisi) atau step dari startDate
           let isPatternOff = false;
           if (firstOffRefDate) {
@@ -596,6 +636,11 @@
         curDate = addDays(curDate, 1);
       }
 
+      // Jika horizon simulasi tercapai sebelum target on-site terpenuhi, hentikan agar siklus tidak terpotong semu
+      if (curDate > simEnd && countedDays < effectiveSiteTarget) {
+        break;
+      }
+
       // Hitung potongan CP & hak CE SETELAH Phase 1 selesai (agar SL+CP H-14 & konversi KL/KS langsung masuk siklus ini)
       const earlyCalc = calcEarlyLeaveDeduction(earlyLeaveDays, rosterSpec.extraLeaveDivisor);
       const earlyDeductionDays = earlyCalc.days;
@@ -657,19 +702,38 @@
         curDate = addDays(curDate, 1);
       };
 
+      // Override manual di fase TRV / COS / CP / CE / CT (tetap menjaga SL+CP H-14 agar TRV+CP berjalan dulu)
+      const pushManualLeaveOverride = (slotLabel, allowSlEarly) => {
+        if (curDate > simEnd) return false;
+        const iso = toISODate(curDate);
+        const ov = state.manualOverrides[iso] || null;
+        if (!ov || !CFG.overrideTypes[ov.type]) return false;
+        const ovSpec = CFG.overrideTypes[ov.type];
+        if (!allowSlEarly && slEarlyTriggered && ovSpec.triggersEarlyLeave) return false;
+        const baseCode = ovSpec.isSickOffSite ? 'SL' : ovSpec.code;
+        const displayCode = formatSeqCode(baseCode);
+        if (ovSpec.isSickOffSite) postLeaveSlDays += 1;
+        pushLeaveDay(
+          ovSpec.isSickOffSite ? 'sickOffSite' : ov.type,
+          displayCode,
+          `${ovSpec.label} (${displayCode}) — Ubah manual pada slot ${slotLabel}${ov.note ? ' • ' + ov.note : ''}`,
+          { isOverride: true, overrideType: ov.type, overrideNote: ov.note || '', replacedSlot: slotLabel }
+        );
+        return true;
+      };
+
       const consumePostLeaveSL = () => {
-        let postSlSeq = 0;
         while (curDate <= simEnd) {
           const iso = toISODate(curDate);
           const ov = state.manualOverrides[iso] || null;
           const ovSpec = ov ? CFG.overrideTypes[ov.type] : null;
           if (ovSpec && ovSpec.isSickOffSite) {
-            postSlSeq += 1;
+            const slCode = formatSeqCode('SL');
             postLeaveSlDays += 1;
             pushLeaveDay(
               'sickOffSite',
-              `SL${postSlSeq}`,
-              `Sakit di Luar Site pasca-CP (SL${postSlSeq}) — Terjadi saat/setelah menjalankan cuti → saat sembuh & masuk site otomatis RESET ke X1${slEarlyTriggered ? ' [Lanjutan SL+CP H-' + earlyLeaveDays + ']' : ''}${ov.note ? ' • ' + ov.note : ''}`,
+              slCode,
+              `Sakit di Luar Site pasca-CP (${slCode}) — Terjadi saat/setelah menjalankan cuti → saat sembuh & masuk site otomatis RESET ke X1${slEarlyTriggered ? ' [Lanjutan SL+CP H-' + earlyLeaveDays + ']' : ''}${ov.note ? ' • ' + ov.note : ''}`,
               { isOverride: true, overrideType: ov.type, overrideNote: ov.note || '', isPostLeaveSL: true }
             );
           } else {
@@ -681,7 +745,9 @@
       if (cosEnabled) {
         // Phase COS: Cuti On Site di Mess (COS1, COS2...; min. 1 hari, bukan X, tanpa TRV, sisa CP diuangkan, besok langsung X1)
         const cosPrefix = CFG.codes.cosLeave || 'COS';
-        for (let i = 1; i <= cosDays; i++) {
+        for (let i = 1; i <= cosDays && curDate <= simEnd; i++) {
+          if (pushManualLeaveOverride(`${cosPrefix}${i}`, false)) continue;
+          resetSeqCode();
           const cosCode = `${cosPrefix}${i}`;
           pushLeaveDay(
             'cosLeave',
@@ -691,8 +757,10 @@
         }
         consumePostLeaveSL();
       } else {
-        // Phase 2: TRV Depart (Hijau — kode TRV1 untuk TRV 1; TRV1, TRV2 untuk TRV 2)
-        for (let i = 1; i <= trvDepartDays; i++) {
+        // Phase 2: TRV Depart — dapat diubah manual (contoh TRV1 -> DL1 / TT1)
+        for (let i = 1; i <= trvDepartDays && curDate <= simEnd; i++) {
+          if (pushManualLeaveOverride(`TRV Berangkat ${i}`, false)) continue;
+          resetSeqCode();
           const slTag = slEarlyTriggered ? ` [Dipicu SL+CP H-${earlyLeaveDays}]` : '';
           pushLeaveDay(
             'trvDepart',
@@ -700,20 +768,44 @@
             `Travel Berangkat ${CFG.codes.trvDepart}${i} (Site → ${cityObj.name} • ${trvSpec.trvCode} — ${trvDepartDays} hr brgkt + ${trvReturnDays} hr balik)${slTag}`
           );
         }
-        // Phase 3: Cuti Periodik (CP1, CP2...)
-        for (let i = 1; i <= actualCpDays; i++) {
-          const cpCode = `${CFG.codes.periodicLeave}${i}`;
+
+        // Phase 3: Cuti Periodik (CP1, CP2...) — jika di tengah CP diinput DL (duty), CP bergeser (CP1 CP2 DL1 DL2 CP3 CP4)
+        let cpServed = 0;
+        while (cpServed < actualCpDays && curDate <= simEnd) {
+          const iso = toISODate(curDate);
+          const ov = state.manualOverrides[iso] || null;
+          if (ov && ov.type === 'duty') {
+            const dlCode = formatSeqCode('DL');
+            cpDlShiftDays += 1;
+            pushLeaveDay(
+              'duty',
+              dlCode,
+              `Dinas Luar (${dlCode}) di tengah Cuti Periodik — Jadwal CP bergeser ke hari berikutnya${ov.note ? ' • ' + ov.note : ''}`,
+              { isOverride: true, overrideType: ov.type, overrideNote: ov.note || '', shiftedCp: true }
+            );
+            continue; // cpServed tidak bertambah sehingga CP tetap genap dan berlanjut CP3, CP4...
+          }
+          if (pushManualLeaveOverride(`${CFG.codes.periodicLeave}${cpServed + 1}`, false)) {
+            cpServed += 1;
+            continue;
+          }
+          resetSeqCode();
+          cpServed += 1;
+          const cpCode = `${CFG.codes.periodicLeave}${cpServed}`;
           const earlyTag = slEarlyTriggered
             ? ` [SL+CP Syarat H-${earlyLeaveDays} — sekalian cuti, potong ${earlyDeductionDays} hr dari ${baseCpDays} hr; sisa SL pasca-CP lanjut SL1...]`
             : (earlyLeaveDays > 0 ? ` [Percepatan H-${earlyLeaveDays}, potong ${earlyDeductionDays} hr dari ${baseCpDays} hr]` : '');
           pushLeaveDay(
             'periodicLeave',
             cpCode,
-            `Cuti Periodik ${cpCode} (${rosterCode}) hari ke-${i} dari ${actualCpDays}${earlyTag}`
+            `Cuti Periodik ${cpCode} (${rosterCode}) hari ke-${cpServed} dari ${actualCpDays}${earlyTag}`
           );
         }
-        // Phase 4: Cuti Ekstra (CE1, CE2...) — sesuai pengambilan stepper Ambil CE
-        for (let i = 1; i <= actualCE; i++) {
+
+        // Phase 4: Cuti Ekstra (CE1, CE2...) — dapat diubah manual
+        for (let i = 1; i <= actualCE && curDate <= simEnd; i++) {
+          if (pushManualLeaveOverride(`${CFG.codes.extraLeave}${i}`, false)) continue;
+          resetSeqCode();
           const ceCode = `${CFG.codes.extraLeave}${i}`;
           pushLeaveDay(
             'extraLeave',
@@ -721,8 +813,11 @@
             `Pemakaian Cuti Ekstra ${ceCode} hari ke-${i} dari ${actualCE} (Sisa Saldo CE setelah periode ini: ${ceBalance} hr)`
           );
         }
-        // Phase 5: Cuti Tahunan (CT1, CT2...)
-        for (let i = 1; i <= actualCT; i++) {
+
+        // Phase 5: Cuti Tahunan (CT1, CT2...) — dapat diubah manual
+        for (let i = 1; i <= actualCT && curDate <= simEnd; i++) {
+          if (pushManualLeaveOverride(`${CFG.codes.annualLeave}${i}`, false)) continue;
+          resetSeqCode();
           const ctCode = `${CFG.codes.annualLeave}${i}`;
           pushLeaveDay(
             'annualLeave',
@@ -730,11 +825,14 @@
             `Cuti Tahunan ${ctCode} hari ke-${i} dari ${actualCT}`
           );
         }
+
         // Phase 5B: SL Pasca-CP (Contoh 1 & 2 kode.xlsx — SL1, SL2... setelah CP terakhir, lalu masuk site reset X1)
         consumePostLeaveSL();
 
-        // Phase 6: TRV Return (Oranye — kode TRV1 untuk TRV 1; TRV1, TRV2 untuk TRV 2)
-        for (let i = 1; i <= trvReturnDays; i++) {
+        // Phase 6: TRV Return — dapat diubah manual (contoh CP14 TRV1 -> CP14 DL1 atau CP14 TT1)
+        for (let i = 1; i <= trvReturnDays && curDate <= simEnd; i++) {
+          if (pushManualLeaveOverride(`TRV Kembali ${i}`, true)) continue;
+          resetSeqCode();
           pushLeaveDay(
             'trvReturn',
             `${CFG.codes.trvReturn}${i}`,
@@ -745,9 +843,7 @@
 
       const leaveEndDate = addDays(curDate, -1);
       const returnSiteDate = new Date(curDate.getTime());
-      const totalAwayDays = cosEnabled
-        ? (cosDays + postLeaveSlDays)
-        : (trvDepartDays + actualCpDays + actualCE + actualCT + postLeaveSlDays + trvReturnDays);
+      const totalAwayDays = Math.max(0, diffCalendarDays(returnSiteDate, departDate));
 
       const rawLumpsum = getLumpsumForGradeAndCity(state.employeeGrade, cityObj.name);
       const lumpsum = cosEnabled
@@ -786,6 +882,7 @@
           onSiteSlDays,
           postLeaveSlDays,
           totalSlDays: onSiteSlDays + postLeaveSlDays,
+          cpDlShiftDays,
           klDays,
           ksDays,
           quarantineDays,
@@ -829,7 +926,7 @@
       cycleNum += 1;
     }
 
-    // Build 12 x 31 matrix
+    // Build 12 x 31 matrix — sinkron 100% antara sel matriks, m.stats, dan totals
     const totals = {
       work: 0, regularWork: 0, extendWork: 0, extendOverSop: 0,
       offSite: 0, extendOff: 0,
@@ -858,6 +955,10 @@
         const entry = dayMap.get(iso) || { kind: 'preStart', code: '', iso, date: dt, holiday: hol, detail: '-' };
         cells.push({ ...entry, day: d });
 
+        if (entry.isOverride) {
+          totals.overrides++;
+        }
+
         if (entry.kind === 'work') {
           stats.work++; stats.regularWork++;
           totals.work++; totals.regularWork++;
@@ -874,26 +975,25 @@
             totals.work++; totals.extendWork++; totals.extendOverSop++;
             if (hol) totals.holidaysOnWork++;
           }
-        } else if (entry.kind === 'offSite') {
+        } else if (entry.kind === 'offSite' || entry.kind === 'customOff') {
           stats.off++; totals.offSite++;
         } else if (entry.kind === 'extendOff') {
           stats.off++; totals.offSite++; totals.extendOff++;
-        } else if (entry.kind === 'trvDepart' || entry.kind === 'trvReturn') {
+        } else if (entry.kind === 'trvDepart' || entry.kind === 'trvReturn' || entry.kind === 'travelManual') {
           stats.trv++; totals.trv++;
-        } else if (entry.kind === 'periodicLeave') {
+        } else if (entry.kind === 'periodicLeave' || entry.kind === 'leaveManual') {
           stats.cp++; totals.cp++;
         } else if (entry.kind === 'cosLeave') {
           stats.cos++; totals.cos++;
-        } else if (entry.kind === 'extraLeave') {
+        } else if (entry.kind === 'extraLeave' || entry.kind === 'extraLeaveManual') {
           stats.ce++; totals.ce++;
-        } else if (entry.kind === 'annualLeave') {
+        } else if (entry.kind === 'annualLeave' || entry.kind === 'annualLeaveManual') {
           stats.ct++; totals.ct++;
         } else if (entry.isOverride) {
-          totals.overrides++;
           if (entry.kind === 'quarantineLabuha') totals.kl++;
           else if (entry.kind === 'quarantineSite') totals.ks++;
           else if (entry.kind === 'sickOffSite') totals.sl++;
-          else if (entry.kind === 'cutiMess') { totals.cm++; stats.cos++; }
+          else if (entry.kind === 'cutiMess') { totals.cm++; stats.cos++; totals.cos++; }
         }
       }
 
@@ -1267,7 +1367,7 @@
     if (!iso) {
       bar.innerHTML = `
         <div class="inspector-main">
-          <strong>Inspektor Tanggal &amp; 19 Kode Status BJL (v3.3.2):</strong> Klik tanggal mana saja di matriks untuk melihat rincian jadwal atau menerapkan override 19 kode status resmi (<strong>OFF/S/DL</strong> X lanjut; <strong>IS/A/I/IK/PH/TT/R</strong> X terhenti tdk reset; <strong>SL / SL+CP</strong> kontekstual; <strong>CM</strong> reset X1; <strong>KL/KS</strong> konversi CE 50% tanpa batas 42 hr; <strong>C/CI/CE/T/TRV</strong> manual) hingga beberapa hari berturut-turut.
+          <strong>Inspektor Tanggal &amp; 19 Kode Status BJL (v3.3.3):</strong> Klik tanggal mana saja di matriks (termasuk slot <strong>CP</strong> &amp; <strong>TRV</strong>) untuk override 19 kode resmi: <strong>DL</strong> di tengah <strong>CP</strong> menggeser sisa CP (<code>CP1 CP2 DL1 DL2 CP3 CP4</code>); <strong>TRV</strong> bisa diubah manual (<code>CP14 DL1</code> / <code>CP14 TT1</code>); 18 kode bernomor otomatis (<code>1, 2, dst.</code>, kecuali <code>OFF</code>).
         </div>
       `;
       return;
@@ -1318,7 +1418,7 @@
         <div class="override-controls-top">
           <label class="ov-days-label" title="Terapkan kode status ke N hari berturut-turut mulai tanggal terpilih (berguna untuk blok SL, SL+CP, KL, KS)">
             Terapkan
-            <input type="number" id="bjlInspectorOvDays" min="1" max="90" value="1" class="ov-days-input" />
+            <input type="number" id="bjlInspectorOvDays" min="1" max="120" value="1" class="ov-days-input" />
             hari berturut-turut
           </label>
           <input type="text" class="override-note-input" id="bjlInspectorOvNote" placeholder="Catatan override (misal: Rujukan RS Ternate, Karantina Labuha...)" value="${escapeHtml(ov ? ov.note : '')}" />
@@ -1336,7 +1436,7 @@
         const type = btn.dataset.ovType;
         const noteEl = document.getElementById('bjlInspectorOvNote');
         const daysEl = document.getElementById('bjlInspectorOvDays');
-        const daysCount = clampInt(daysEl ? daysEl.value : 1, 1, 90, 1);
+        const daysCount = clampInt(daysEl ? daysEl.value : 1, 1, 120, 1);
         const note = noteEl ? noteEl.value.trim() : '';
         for (let i = 0; i < daysCount; i++) {
           const dIso = toISODate(addDays(dt, i));
@@ -1438,6 +1538,10 @@
         ? `<div class="bjl-sl-early-badge">🚑 SL+CP H-${cyc.earlyLeaveDays} (Sekalian Cuti)</div>`
         : '';
 
+      const cpDlShiftBadge = cyc.cpDlShiftDays > 0
+        ? `<div class="bjl-early-badge">📋 DL saat CP: +${cyc.cpDlShiftDays} hr (CP bergeser)</div>`
+        : '';
+
       const cosBadge = cyc.cosEnabled
         ? `<div class="bjl-cos-badge">🏕️ COS ${cyc.cosDays} hr • Diuangkan ${cyc.cashedCpDays} hr</div>`
         : '';
@@ -1492,6 +1596,7 @@
             <div class="tc-flow-meta">${cyc.cosEnabled ? 'Akhir COS:' : 'Akhir Cuti:'} ${formatDateID(cyc.leaveEndDate, true)}</div>
             <div class="tc-flow-meta">Masuk Site (X1): <strong>${formatDateID(cyc.returnSiteDate, true)}</strong></div>
             ${slEarlyBadge}
+            ${cpDlShiftBadge}
             ${slPostBadge}
             ${cosBadge}
             ${holHtml}
@@ -2033,7 +2138,9 @@
       });
       Object.entries(state.manualOverrides || {}).sort().forEach(([iso, ov]) => {
         const sp = CFG.overrideTypes[ov.type];
-        ws4.addRow({ tgl: iso, kat: 'Override Manual', kode: sp ? sp.code : ov.type, ket: `${sp ? sp.label : ''}${ov.note ? ' — ' + ov.note : ''}` });
+        const renderedCell = sim.dayMap.get(iso);
+        const codeTxt = (renderedCell && renderedCell.isOverride && renderedCell.code) ? renderedCell.code : (sp ? sp.code : ov.type);
+        ws4.addRow({ tgl: iso, kat: 'Override Manual', kode: codeTxt, ket: `${sp ? sp.label : ''}${ov.note ? ' — ' + ov.note : ''}` });
       });
       sim.months.forEach(m => m.cells.forEach(cell => {
         if (cell.iso && cell.holiday) {

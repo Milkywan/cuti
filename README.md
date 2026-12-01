@@ -1,9 +1,20 @@
-# Timesheet & Leave Simulator Suite (v3.3.2 — Multi-Company PT KAN & PT BJL)
+# Timesheet & Leave Simulator Suite (v3.3.3 — Multi-Company PT KAN & PT BJL)
 
 Aplikasi web modular berbasis browser (tanpa backend) untuk simulasi jadwal roster, cuti, hari travel, P.O.H, uang Lumpsum, kunci periode (history lock), 19 kode status kehadiran/cuti resmi, override multi-hari, ekspor Excel (`.xlsx`), dan cetak PDF A4 Landscape untuk dua entitas perusahaan:
 
 1. **PT Baja Jaya Lestari (BJL)** — Roster Site `X56` / `X63` / `X70` (otomatis terkunci oleh **Grade**), pola kerja `13:1` / `6:1` / `2:1` (dengan **Tanggal Acuan Hari OFF Pertama** per karyawan), **19 Kode Status Resmi (`kode.xlsx`)** termasuk `SL`/`SL+CP` kontekstual, konversi Karantina `KL`/`KS` ke `CE` 50% tanpa batas 42 hari, reset `CM`, **COS (Cuti On Site)** di mess min. 1 hari dengan sisa CP diuangkan, **Cuti Percepatan** hingga `H-14` (tabel resmi pembagi `4` / `4,5` / `5` dengan pembulatan SOP BJL `≤ 0,5 → 0; > 0,5 → 1`), **Extend On-Site** reset `X1–X42` blok warna gelap (`X43+` merah gelap peringatan batas SOP) + total hari `X`, Tabungan Hak Cuti Ekstra (`earnedCE`) + stepper **Ambil CE** bebas periode, Hari Travel PP (`TRV 0`, `TRV 1` = 1+1 hr `TRV1`, `TRV 2` = 2+2 hr `TRV1`–`TRV2`), Bracket CT Masa Kerja (`12–15 hr`), Master Tarif Lumpsum 26 Kota + Input Mandiri Grade `P6`, `P7`, `M8`, `M9`, `Y`, `Z`, validasi SOP POH `BJL-H-SOP-HRGA-005T`, serta **Export Excel 5 Sheet**.
 2. **PT Kalimantan Agro Nusantara (KAN)** — Fitur lengkap v2.0 dipertahankan 100% utuh: Roster `5:2`, Tabungan & Carry-Over `TC`, Profil P.O.H Ring 1/2/3, Kunci Periode, Durasi Fleksibel per Periode, Override Manual (`S`/`I`/`DL`/`A`/`OFF*`), Libur Nasional 2025–2027, dan Export Excel `.xlsx`.
+
+## Ringkasan Pembaruan Modul BJL (v3.3.2 → v3.3.3)
+
+1. **Dinas Luar (`DL`) di Tengah Cuti Periodik (`CP`) Menggeser `CP`:**
+   - Jika `DL` diinput pada tanggal di tengah jadwal `CP`, jatah hari `CP` tidak hilang melainkan bergeser ke hari berikutnya (contoh: `CP1 CP2 DL1 DL2 CP3 CP4 ... CP14`), dengan badge indikator pada tabel ringkasan periode.
+2. **Hari Travel (`TRV`) & Fase Cuti Dapat Diubah Manual:**
+   - Slot `TRV Berangkat`, `TRV Kembali`, `COS`, `CE`, `CT`, serta slot non-`DL` di `CP` kini mendukung override manual (contoh: `CP14 TRV1` dapat diubah menjadi `CP14 DL1` atau `CP14 TT1`). Mekanisme `SL+CP` H-14 tetap terjaga.
+3. **Penomoran Otomatis (`1, 2, dst.`) pada 18 Kode Status:**
+   - Seluruh 18 kode (`S, IS, A, I, SL, IK, DL, C, CI, CE, T, TRV, R, KL, KS, PH, CM, TT`) kini otomatis diberi nomor urut ketika berurutan (`DL1, DL2`, `TT1, TT2`, `KL1, KL2`, `CM1, CM2`, dst.) dan reset ke `1` saat berganti kode. Hanya `OFF` yang tetap tanpa angka.
+4. **Perbaikan Bug Rekap Jumlah `X` Saat Override 1 Siklus Blok:**
+   - Memperluas horizon simulasi (`+730 hari`, maks 30 siklus), menghentikan siklus tak lengkap di luar horizon, mencegah `resetCount` terhitung ganda pada blok `CM`, serta menyinkronkan rekap `m.stats` & `totals` untuk override blok panjang agar hasil 100% identik antara input 1 blok sekaligus maupun input 1 per 1.
 
 ## Ringkasan Pembaruan Modul BJL (v3.3.1 → v3.3.2)
 

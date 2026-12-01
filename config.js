@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — CONFIGURATION (config.js v3.3)
+ * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — CONFIGURATION (config.js v3.3.3)
  * ============================================================================
  * Mendukung 2 Entitas Perusahaan:
  *   1. PT Kalimantan Agro Nusantara (KAN) — Roster 5:2, TC, Carry-Over & POH
@@ -357,7 +357,7 @@ window.BJL_CONFIG = {
     "companyName": "PT Baja Jaya Lestari (BJL)",
     "siteLocation": "Smelter Site Kawasi (Pulau Obi)",
     "sopRef": "BJL-H-SOP-HRGA-005T (Rev.0)",
-    "version": "3.3.2"
+    "version": "3.3.3"
   },
   "maxExtendSopDays": 42,
   "maxExtendInputDays": 90,
@@ -2248,8 +2248,8 @@ window.BJL_CONFIG = {
     {
       "code": "DL",
       "keterangan": "Dinas Luar",
-      "action": "X Lanjut",
-      "contoh": ""
+      "action": "X Lanjut (on-site); Jika di tengah CP maka menggeser sisa CP; Bisa mengubah slot TRV secara manual",
+      "contoh": "Di tengah CP: CP1 CP2 DL1 DL2 CP3 CP4... Di hari TRV: CP14 TRV1 diubah manual menjadi CP14 DL1."
     },
     {
       "code": "C",
@@ -2314,8 +2314,8 @@ window.BJL_CONFIG = {
     {
       "code": "TT",
       "keterangan": "Tidak Ada Transportasi",
-      "action": "Tidak menghitung X",
-      "contoh": ""
+      "action": "Tidak menghitung X; Bisa mengubah slot TRV secara manual (TT1, TT2...)",
+      "contoh": "Contoh pada hari travel kembali: CP14 TRV1 diubah manual menjadi CP14 TT1."
     }
   ],
   "defaults": {
@@ -2605,7 +2605,7 @@ window.BJL_CONFIG.holidays = window.KAN_CONFIG.holidays;
 window.BJL_CONFIG.labels = window.KAN_CONFIG.labels;
 
 window.APP_CONFIG = {
-  version: '3.3.2',
+  version: '3.3.3',
   appName: 'Timesheet & Leave Simulator Suite',
   auth: {
     enabled: true,
