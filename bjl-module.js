@@ -664,12 +664,14 @@
       };
 
       if (cosEnabled) {
-        // Phase COS: Cuti On Site di Mess (min. 1 hari, bukan X, tanpa TRV, sisa CP diuangkan, besok langsung X1)
+        // Phase COS: Cuti On Site di Mess (COS1, COS2...; min. 1 hari, bukan X, tanpa TRV, sisa CP diuangkan, besok langsung X1)
+        const cosPrefix = CFG.codes.cosLeave || 'COS';
         for (let i = 1; i <= cosDays; i++) {
+          const cosCode = `${cosPrefix}${i}`;
           pushLeaveDay(
             'cosLeave',
-            CFG.codes.cosLeave || 'COS',
-            `Cuti On Site (COS) di Mess hari ke-${i} dari ${cosDays} (Bukan X • Sisa CP diuangkan: ${cashedCpDays} hr • Tanpa TRV • Setelah COS langsung X1)`
+            cosCode,
+            `Cuti On Site (${cosCode}) di Mess hari ke-${i} dari ${cosDays} (Bukan X • Sisa CP diuangkan: ${cashedCpDays} hr • Tanpa TRV • Setelah COS langsung X1)`
           );
         }
         consumePostLeaveSL();
@@ -683,32 +685,34 @@
             `Travel Berangkat ${CFG.codes.trvDepart}${i} (Site → ${cityObj.name} • ${trvSpec.trvCode} — ${trvDepartDays} hr brgkt + ${trvReturnDays} hr balik)${slTag}`
           );
         }
-        // Phase 3: Cuti Periodik (CP)
-// SESUDAH
-for (let i = 1; i <= actualCpDays; i++) {
-  const earlyTag = slEarlyTriggered
-    ? ` [SL+CP Syarat H-${earlyLeaveDays} — sekalian cuti, potong ${earlyDeductionDays} hr dari ${baseCpDays} hr; sisa SL pasca-CP lanjut SL1...]`
-    : (earlyLeaveDays > 0 ? ` [Percepatan H-${earlyLeaveDays}, potong ${earlyDeductionDays} hr dari ${baseCpDays} hr]` : '');
-  pushLeaveDay(
-    'periodicLeave',
-    `${CFG.codes.periodicLeave}${i}`,
-    `Cuti Periodik ${CFG.codes.periodicLeave}${i} (${rosterCode}) hari ke-${i} dari ${actualCpDays}${earlyTag}`
-  );
-}
-        // Phase 4: Cuti Ekstra (CE) — sesuai pengambilan stepper Ambil CE
-        for (let i = 1; i <= actualCE; i++) {
+        // Phase 3: Cuti Periodik (CP1, CP2...)
+        for (let i = 1; i <= actualCpDays; i++) {
+          const cpCode = `${CFG.codes.periodicLeave}${i}`;
+          const earlyTag = slEarlyTriggered
+            ? ` [SL+CP Syarat H-${earlyLeaveDays} — sekalian cuti, potong ${earlyDeductionDays} hr dari ${baseCpDays} hr; sisa SL pasca-CP lanjut SL1...]`
+            : (earlyLeaveDays > 0 ? ` [Percepatan H-${earlyLeaveDays}, potong ${earlyDeductionDays} hr dari ${baseCpDays} hr]` : '');
           pushLeaveDay(
-            'extraLeave',
-            CFG.codes.extraLeave,
-            `Pemakaian Cuti Ekstra (CE) hari ke-${i} dari ${actualCE} (Sisa Saldo CE setelah periode ini: ${ceBalance} hr)`
+            'periodicLeave',
+            cpCode,
+            `Cuti Periodik ${cpCode} (${rosterCode}) hari ke-${i} dari ${actualCpDays}${earlyTag}`
           );
         }
-        // Phase 5: Cuti Tahunan (CT)
+        // Phase 4: Cuti Ekstra (CE1, CE2...) — sesuai pengambilan stepper Ambil CE
+        for (let i = 1; i <= actualCE; i++) {
+          const ceCode = `${CFG.codes.extraLeave}${i}`;
+          pushLeaveDay(
+            'extraLeave',
+            ceCode,
+            `Pemakaian Cuti Ekstra ${ceCode} hari ke-${i} dari ${actualCE} (Sisa Saldo CE setelah periode ini: ${ceBalance} hr)`
+          );
+        }
+        // Phase 5: Cuti Tahunan (CT1, CT2...)
         for (let i = 1; i <= actualCT; i++) {
+          const ctCode = `${CFG.codes.annualLeave}${i}`;
           pushLeaveDay(
             'annualLeave',
-            CFG.codes.annualLeave,
-            `Cuti Tahunan (CT) hari ke-${i} dari ${actualCT}`
+            ctCode,
+            `Cuti Tahunan ${ctCode} hari ke-${i} dari ${actualCT}`
           );
         }
         // Phase 5B: SL Pasca-CP (Contoh 1 & 2 kode.xlsx — SL1, SL2... setelah CP terakhir, lalu masuk site reset X1)
@@ -1861,7 +1865,7 @@ for (let i = 1; i <= actualCpDays; i++) {
       }
 
       ws.getColumn(1).width = 13;
-      for (let col = 2; col <= 32; col++) ws.getColumn(col).width = 5.6;
+      for (let col = 2; col <= 32; col++) ws.getColumn(col).width = 6.0;
       for (let col = 33; col <= 38; col++) ws.getColumn(col).width = 6.2;
 
       // SHEET 2: RINGKASAN PERIODE & LUMPSUM

@@ -2310,25 +2310,25 @@ window.BJL_CONFIG = {
       "bg": "#DCFCE7",
       "text": "#166534",
       "border": "#86EFAC",
-      "label": "Cuti Periodik (CP)"
+      "label": "Cuti Periodik (CP1, CP2...)"
     },
     "cosLeave": {
       "bg": "#CCFBF1",
       "text": "#115E59",
       "border": "#14B8A6",
-      "label": "Cuti On Site — Mess (COS, Reset X1)"
+      "label": "Cuti On Site — Mess (COS1, COS2..., Reset X1)"
     },
     "extraLeave": {
       "bg": "#FEF9C3",
       "text": "#854D0E",
       "border": "#FACC15",
-      "label": "Cuti Ekstra (CE)"
+      "label": "Cuti Ekstra (CE1, CE2...)"
     },
     "annualLeave": {
       "bg": "#F3E8FF",
       "text": "#6B21A8",
       "border": "#C084FC",
-      "label": "Cuti Tahunan (CT)"
+      "label": "Cuti Tahunan (CT1, CT2...)"
     },
     "trvReturn": {
       "bg": "#FFEDD5",
