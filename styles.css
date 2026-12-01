@@ -2099,3 +2099,206 @@ body[data-company="BJL"] .btn-primary:hover {
     print-color-adjust: exact;
   }
 }
+
+
+/* ============================================================================
+ * BJL v3.3 ENHANCEMENTS (19 Kode Status, Grouped Inspector, SL/KL/KS Badges, Ref Table)
+ * ============================================================================ */
+.inspector-override-panel-v33 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #CBD5E1;
+}
+
+.override-controls-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ov-days-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #334155;
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+
+.ov-days-input {
+  width: 52px;
+  padding: 2px 5px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  border: 1px solid #94A3B8;
+  border-radius: 4px;
+  background: #FFFFFF;
+  color: #0F172A;
+}
+
+.ov-clear-btn {
+  color: #B91C1C !important;
+  border-color: #FCA5A5 !important;
+  background: #FEF2F2 !important;
+}
+
+.override-groups-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.override-group-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.override-group-label {
+  min-width: 148px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  padding-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.override-group-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1;
+}
+
+.override-chip .ov-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid #94A3B8;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.override-chip .ov-short {
+  font-weight: 500;
+  opacity: 0.85;
+  margin-left: 3px;
+}
+
+.bjl-sl-badge,
+.bjl-sl-post-badge,
+.bjl-sl-early-badge,
+.bjl-klks-badge {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.bjl-sl-badge {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #F59E0B;
+}
+
+.bjl-sl-post-badge {
+  background: #FFEDD5;
+  color: #9A3412;
+  border: 1px solid #FB923C;
+}
+
+.bjl-sl-early-badge {
+  background: #FDBA74;
+  color: #7C2D12;
+  border: 1px solid #EA580C;
+}
+
+.bjl-klks-badge {
+  background: #FCE7F3;
+  color: #9D174D;
+  border: 1px solid #F472B6;
+}
+
+.bjl-ref-details {
+  margin-top: 14px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  background: #F8FAFC;
+  overflow: hidden;
+}
+
+.bjl-ref-details > summary {
+  cursor: pointer;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0F172A;
+  background: #F1F5F9;
+  user-select: none;
+}
+
+.bjl-ref-details[open] > summary {
+  border-bottom: 1px solid #CBD5E1;
+}
+
+.bjl-ref-table-wrap {
+  overflow-x: auto;
+  padding: 10px 12px;
+}
+
+.bjl-ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  background: #FFFFFF;
+}
+
+.bjl-ref-table th,
+.bjl-ref-table td {
+  border: 1px solid #E2E8F0;
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.bjl-ref-table thead th {
+  background: #1E3A5F;
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.bjl-ref-table tbody tr:nth-child(even) {
+  background: #F8FAFC;
+}
+
+.bjl-code-pill {
+  display: inline-block;
+  min-width: 44px;
+  text-align: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid #CBD5E1;
+  font-weight: 800;
+  font-size: 11px;
+}
+
+.bjl-ref-example {
+  color: #334155;
+  line-height: 1.45;
+}

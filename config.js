@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — CONFIGURATION (config.js v3.2)
+ * MULTI-COMPANY TIMESHEET & LEAVE SIMULATOR — CONFIGURATION (config.js v3.3)
  * ============================================================================
  * Mendukung 2 Entitas Perusahaan:
  *   1. PT Kalimantan Agro Nusantara (KAN) — Roster 5:2, TC, Carry-Over & POH
@@ -353,11 +353,11 @@ if (window.KAN_CONFIG && window.KAN_CONFIG.app) {
 window.BJL_CONFIG = {
   "app": {
     "title": "BJL Timesheet, Leave & Lumpsum Simulator",
-    "subtitle": "Simulasi Roster Site BJL (X56/X63/X70 — Kunci Grade), Pola 13:1/6:1/2:1, COS, Percepatan H-14, Extend X1–X42, TRV1–TRV2, CT & Lumpsum",
+    "subtitle": "Simulasi Roster Site BJL (X56/X63/X70 — Kunci Grade), Pola 13:1/6:1/2:1, COS/CM, Percepatan H-14, Extend X1–X42, 19 Kode Status (SL, KL/KS→CE 50%, IS/I/A/IK/PH/TT), TRV1–TRV2 & Lumpsum",
     "companyName": "PT Baja Jaya Lestari (BJL)",
     "siteLocation": "Smelter Site Kawasi (Pulau Obi)",
     "sopRef": "BJL-H-SOP-HRGA-005T (Rev.0)",
-    "version": "3.2.0"
+    "version": "3.3.0"
   },
   "maxExtendSopDays": 42,
   "maxExtendInputDays": 90,
@@ -1903,44 +1903,356 @@ window.BJL_CONFIG = {
     "3. Maksimal pemberian uang cuti oleh Finance Site akan diberikan terakhir H+7 setelah SKC diverifikasi oleh Dept Head dan HR.",
     "4. Highlight Hijau untuk BERANGKAT CUTI (Site → POH) dan Highlight Oranye untuk KEMBALI CUTI (POH → Site)."
   ],
+  "overrideGroups": [
+    {
+      "id": "lanjut",
+      "label": "X Lanjut",
+      "hint": "Hitungan roster X tetap berjalan"
+    },
+    {
+      "id": "pause",
+      "label": "X Terhenti (Tdk Reset)",
+      "hint": "Hitungan X jeda sementara, tidak reset ke X1"
+    },
+    {
+      "id": "sl_reset",
+      "label": "SL & Reset X1",
+      "hint": "Sakit Luar Site kontekstual & Cuti Mess (CM) reset X1"
+    },
+    {
+      "id": "quarantine",
+      "label": "Karantina → CE 50%",
+      "hint": "Konversi 50% ÷ pembagi CE, tanpa batas 42 hari"
+    },
+    {
+      "id": "leave_manual",
+      "label": "Kode Cuti & Travel Manual",
+      "hint": "Penandaan manual non-X"
+    }
+  ],
   "overrideTypes": {
+    "customOff": {
+      "code": "OFF",
+      "shortLabel": "Libur",
+      "label": "Libur / OFF Manual (X Lanjut)",
+      "group": "lanjut",
+      "countsAsSite": true,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "X Lanjut"
+    },
     "sick": {
       "code": "S",
-      "label": "Sakit (Surat Dokter — X Lanjut)",
+      "shortLabel": "Sakit SKD",
+      "label": "Sakit di Site dengan Surat Dokter (X Lanjut)",
+      "group": "lanjut",
       "countsAsSite": true,
-      "resetsRosterX": false
-    },
-    "sickNoDoc": {
-      "code": "IS",
-      "label": "Ijin Sakit (Tanpa Surat Dokter — Reset X1)",
-      "countsAsSite": false,
-      "resetsRosterX": true
-    },
-    "permit": {
-      "code": "I",
-      "label": "Izin Resmi",
-      "countsAsSite": false,
-      "resetsRosterX": false
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "X Lanjut"
     },
     "duty": {
       "code": "DL",
-      "label": "Dinas Luar / Training",
+      "shortLabel": "Dinas Luar",
+      "label": "Dinas Luar / Training (X Lanjut)",
+      "group": "lanjut",
       "countsAsSite": true,
-      "resetsRosterX": false
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "X Lanjut"
+    },
+    "sickNoDoc": {
+      "code": "IS",
+      "shortLabel": "Ijin Sakit Tnp SKD",
+      "label": "Ijin Sakit Tanpa Surat Dokter (X Terhenti, Tidak Reset X1)",
+      "group": "pause",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "X terhenti tapi tidak reset ke X1"
     },
     "alpha": {
       "code": "A",
-      "label": "Mangkir / Alpha",
+      "shortLabel": "Alpa",
+      "label": "Alpa / Mangkir (X Terhenti, Tidak Reset X1)",
+      "group": "pause",
       "countsAsSite": false,
-      "resetsRosterX": false
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "X terhenti tapi tidak reset ke X1"
     },
-    "customOff": {
-      "code": "OFF*",
-      "label": "OFF Manual / Tukar",
-      "countsAsSite": true,
-      "resetsRosterX": false
+    "permit": {
+      "code": "I",
+      "shortLabel": "Izin",
+      "label": "Izin Resmi (X Terhenti, Tidak Reset X1)",
+      "group": "pause",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "X terhenti tapi tidak reset ke X1"
+    },
+    "specialPermit": {
+      "code": "IK",
+      "shortLabel": "Izin Khusus",
+      "label": "Izin Khusus (X Terhenti, Tidak Reset X1)",
+      "group": "pause",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "X terhenti tapi tidak reset ke X1"
+    },
+    "legalProcess": {
+      "code": "PH",
+      "shortLabel": "Proses Hukum",
+      "label": "Proses Hukum (X Terhenti, Tidak Reset X1)",
+      "group": "pause",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "X terhenti tapi tidak reset ke X1"
+    },
+    "noTransport": {
+      "code": "TT",
+      "shortLabel": "Tdk Ada Transp.",
+      "label": "Tidak Ada Transportasi (Tidak Menghitung X)",
+      "group": "pause",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "Tidak menghitung X"
+    },
+    "furlough": {
+      "code": "R",
+      "shortLabel": "Rumahkan",
+      "label": "Rumahkan (Tidak Menghitung X)",
+      "group": "pause",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "Tidak menghitung X (Rumahkan)"
+    },
+    "sickOffSite": {
+      "code": "SL",
+      "shortLabel": "Sakit Luar Site",
+      "label": "Sakit di Luar Site (SL1, SL2... — Jeda X; Jika Pasca-CP Reset X1)",
+      "group": "sl_reset",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "isSickOffSite": true,
+      "actionSummary": "X terhenti tidak reset, kecuali saat/pasca cuti → reset X1"
+    },
+    "sickOffSiteLeave": {
+      "code": "SL+CP",
+      "shortLabel": "SL Sekalian Cuti H-14",
+      "label": "Sakit Luar Site + Sekalian Cuti (Syarat H-14 → CP lalu SL1... → Reset X1)",
+      "group": "sl_reset",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "isSickOffSite": true,
+      "triggersEarlyLeave": true,
+      "actionSummary": "Syarat H-14 terpenuhi: langsung dicutikan (CP), lanjut SL1... lalu masuk site X1"
+    },
+    "cutiMess": {
+      "code": "CM",
+      "shortLabel": "Cuti Mess / COS",
+      "label": "Cuti Mess atau Cuti On Site (X Reset ke Awal X1)",
+      "group": "sl_reset",
+      "countsAsSite": false,
+      "resetsRosterX": true,
+      "convertsToCE": false,
+      "actionSummary": "X reset ke awal (X1)"
+    },
+    "quarantineLabuha": {
+      "code": "KL",
+      "shortLabel": "Karantina Labuha",
+      "label": "Karantina Labuha (Konversi CE: 50% ÷ Pembagi CE, Tanpa Batas 42 Hr)",
+      "group": "quarantine",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": true,
+      "ceConversionRate": 0.5,
+      "actionSummary": "Konversi ke CE: (KL × 50%) ÷ pembagi CE, tanpa batasan 42 hari"
+    },
+    "quarantineSite": {
+      "code": "KS",
+      "shortLabel": "Karantina Site",
+      "label": "Karantina Site (Konversi CE: 50% ÷ Pembagi CE, Tanpa Batas 42 Hr)",
+      "group": "quarantine",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": true,
+      "ceConversionRate": 0.5,
+      "actionSummary": "Konversi ke CE: (KS × 50%) ÷ pembagi CE, tanpa batasan 42 hari"
+    },
+    "leaveManual": {
+      "code": "C",
+      "shortLabel": "Cuti",
+      "label": "Cuti — Manual (Non-X)",
+      "group": "leave_manual",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "Cuti manual (tidak menghitung X)"
+    },
+    "specialLeave": {
+      "code": "CI",
+      "shortLabel": "Cuti Istimewa",
+      "label": "Cuti Istimewa — Manual (Non-X)",
+      "group": "leave_manual",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "Cuti Istimewa (tidak menghitung X)"
+    },
+    "extraLeaveManual": {
+      "code": "CE",
+      "shortLabel": "Cuti Extra",
+      "label": "Cuti Extra — Manual (Non-X)",
+      "group": "leave_manual",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "Cuti Extra manual (tidak menghitung X)"
+    },
+    "annualLeaveManual": {
+      "code": "T",
+      "shortLabel": "Cuti Tahunan",
+      "label": "Cuti Tahunan (T) — Manual (Non-X)",
+      "group": "leave_manual",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "Cuti Tahunan manual (tidak menghitung X)"
+    },
+    "travelManual": {
+      "code": "TRV",
+      "shortLabel": "Travel",
+      "label": "Travel (TRV) — Manual (Non-X)",
+      "group": "leave_manual",
+      "countsAsSite": false,
+      "resetsRosterX": false,
+      "convertsToCE": false,
+      "actionSummary": "Travel manual (tidak menghitung X)"
     }
   },
+  "statusCodeReference": [
+    {
+      "code": "OFF",
+      "keterangan": "Libur",
+      "action": "X Lanjut",
+      "contoh": ""
+    },
+    {
+      "code": "S",
+      "keterangan": "Sakit di Site dengan surat dokter",
+      "action": "X Lanjut",
+      "contoh": ""
+    },
+    {
+      "code": "IS",
+      "keterangan": "Ijin Sakit tanpa surat",
+      "action": "X terhenti tapi tidak reset ke X1",
+      "contoh": ""
+    },
+    {
+      "code": "A",
+      "keterangan": "Alpa",
+      "action": "X terhenti tapi tidak reset ke X1",
+      "contoh": ""
+    },
+    {
+      "code": "I",
+      "keterangan": "Izin",
+      "action": "X terhenti tapi tidak reset ke X1",
+      "contoh": ""
+    },
+    {
+      "code": "SL",
+      "keterangan": "Sakit di Luar Site",
+      "action": "X terhenti tapi tidak reset ke X1, kecuali saat sekalian cuti atau saat menjalankan cuti.",
+      "contoh": "1. Grade M1 hari X58 sakit rujukan keluar site, memenuhi H-14 → sekalian dicutikan (CP), setelah CP terakhir lanjut SL1 dst sampai sembuh lalu masuk site X1. 2. Sedang CP, setelah CP terakhir lanjut SL1 → masuk site reset X1. 3. X24 di site dirujuk SL1 SL2 sampai sembuh → masuk site lanjut X25."
+    },
+    {
+      "code": "IK",
+      "keterangan": "Izin Khusus",
+      "action": "X terhenti tapi tidak reset ke X1",
+      "contoh": ""
+    },
+    {
+      "code": "DL",
+      "keterangan": "Dinas Luar",
+      "action": "X Lanjut",
+      "contoh": ""
+    },
+    {
+      "code": "C",
+      "keterangan": "Cuti",
+      "action": "Status Cuti (Non-X)",
+      "contoh": ""
+    },
+    {
+      "code": "CI",
+      "keterangan": "Cuti Istimewa",
+      "action": "Status Cuti Istimewa (Non-X)",
+      "contoh": ""
+    },
+    {
+      "code": "CE",
+      "keterangan": "Cuti Extra",
+      "action": "Status Cuti Extra (Non-X)",
+      "contoh": ""
+    },
+    {
+      "code": "T",
+      "keterangan": "Cuti Tahunan",
+      "action": "Status Cuti Tahunan (Non-X)",
+      "contoh": ""
+    },
+    {
+      "code": "TRV",
+      "keterangan": "Travel",
+      "action": "Status Travel (Non-X)",
+      "contoh": ""
+    },
+    {
+      "code": "R",
+      "keterangan": "Rumahkan",
+      "action": "Status Rumahkan (Non-X)",
+      "contoh": ""
+    },
+    {
+      "code": "KL",
+      "keterangan": "Karantina Labuha",
+      "action": "Konversi ke CE: jumlah KL × 50%, lalu dihitung seperti rumus CE (tanpa batasan 42 hari)",
+      "contoh": ""
+    },
+    {
+      "code": "KS",
+      "keterangan": "Karantina Site",
+      "action": "Konversi ke CE: jumlah KS × 50%, lalu dihitung seperti rumus CE (tanpa batasan 42 hari)",
+      "contoh": ""
+    },
+    {
+      "code": "PH",
+      "keterangan": "Proses Hukum",
+      "action": "X terhenti tapi tidak reset ke X1",
+      "contoh": ""
+    },
+    {
+      "code": "CM",
+      "keterangan": "Cuti Mess atau Cuti On Site",
+      "action": "X reset ke awal",
+      "contoh": ""
+    },
+    {
+      "code": "TT",
+      "keterangan": "Tidak Ada Transportasi",
+      "action": "Tidak menghitung X",
+      "contoh": ""
+    }
+  ],
   "defaults": {
     "employeeName": "Ahmad Fauzi",
     "employeeNik": "BJL-2024-0318",
@@ -1968,7 +2280,7 @@ window.BJL_CONFIG = {
       "bg": "#E0F2FE",
       "text": "#0369A1",
       "border": "#7DD3FC",
-      "label": "OFF Pola Kerja di Site (OFF)"
+      "label": "OFF Pola Kerja di Site (OFF — X Lanjut)"
     },
     "extendWork": {
       "bg": "#334155",
@@ -2004,7 +2316,7 @@ window.BJL_CONFIG = {
       "bg": "#CCFBF1",
       "text": "#115E59",
       "border": "#14B8A6",
-      "label": "Cuti On Site — Mess (COS, Bukan X)"
+      "label": "Cuti On Site — Mess (COS, Reset X1)"
     },
     "extraLeave": {
       "bg": "#FEF9C3",
@@ -2040,37 +2352,121 @@ window.BJL_CONFIG = {
       "bg": "#FFE4E6",
       "text": "#9F1239",
       "border": "#FDA4AF",
-      "label": "Override: Sakit SKD (S — X Lanjut)"
+      "label": "Sakit SKD (S — X Lanjut)"
     },
     "sickNoDoc": {
-      "bg": "#FDA4AF",
+      "bg": "#FECDD3",
       "text": "#881337",
-      "border": "#E11D48",
-      "label": "Override: Ijin Sakit Tanpa SKD (IS — Reset X1)"
+      "border": "#FB7185",
+      "label": "Ijin Sakit Tanpa SKD (IS — X Terhenti)"
+    },
+    "sickOffSite": {
+      "bg": "#FDE68A",
+      "text": "#92400E",
+      "border": "#F59E0B",
+      "label": "Sakit Luar Site (SL1, SL2... — Jeda / Reset Pasca-CP)"
+    },
+    "sickOffSiteLeave": {
+      "bg": "#FDBA74",
+      "text": "#7C2D12",
+      "border": "#EA580C",
+      "label": "SL Sekalian Cuti H-14 (SL+CP)"
     },
     "permit": {
       "bg": "#E0E7FF",
       "text": "#3730A3",
       "border": "#A5B4FC",
-      "label": "Override: Izin (I)"
+      "label": "Izin (I — X Terhenti)"
+    },
+    "specialPermit": {
+      "bg": "#EDE9FE",
+      "text": "#5B21B6",
+      "border": "#C4B5FD",
+      "label": "Izin Khusus (IK — X Terhenti)"
     },
     "duty": {
       "bg": "#CFFAFE",
       "text": "#155E75",
       "border": "#67E8F9",
-      "label": "Override: Dinas Luar (DL)"
+      "label": "Dinas Luar (DL — X Lanjut)"
     },
     "alpha": {
       "bg": "#FECACA",
       "text": "#991B1B",
       "border": "#F87171",
-      "label": "Override: Mangkir / Alpha (A)"
+      "label": "Alpa (A — X Terhenti)"
+    },
+    "legalProcess": {
+      "bg": "#E5E7EB",
+      "text": "#374151",
+      "border": "#9CA3AF",
+      "label": "Proses Hukum (PH — X Terhenti)"
     },
     "customOff": {
       "bg": "#E0F2FE",
       "text": "#0C4A6E",
       "border": "#38BDF8",
-      "label": "Override: OFF Manual (OFF*)"
+      "label": "OFF Manual (OFF — X Lanjut)"
+    },
+    "cutiMess": {
+      "bg": "#99F6E4",
+      "text": "#115E59",
+      "border": "#0D9488",
+      "label": "Cuti Mess / COS (CM — Reset X1)"
+    },
+    "noTransport": {
+      "bg": "#F1F5F9",
+      "text": "#475569",
+      "border": "#94A3B8",
+      "label": "Tdk Ada Transportasi (TT — Non-X)"
+    },
+    "quarantineLabuha": {
+      "bg": "#FCE7F3",
+      "text": "#9D174D",
+      "border": "#F472B6",
+      "label": "Karantina Labuha (KL — Konversi CE 50%)"
+    },
+    "quarantineSite": {
+      "bg": "#FAE8FF",
+      "text": "#86198F",
+      "border": "#E879F9",
+      "label": "Karantina Site (KS — Konversi CE 50%)"
+    },
+    "leaveManual": {
+      "bg": "#BBF7D0",
+      "text": "#14532D",
+      "border": "#4ADE80",
+      "label": "Cuti Manual (C)"
+    },
+    "specialLeave": {
+      "bg": "#ECFCCB",
+      "text": "#365314",
+      "border": "#A3E635",
+      "label": "Cuti Istimewa (CI)"
+    },
+    "extraLeaveManual": {
+      "bg": "#FEF08A",
+      "text": "#713F12",
+      "border": "#EAB308",
+      "label": "Cuti Extra Manual (CE)"
+    },
+    "annualLeaveManual": {
+      "bg": "#E9D5FF",
+      "text": "#581C87",
+      "border": "#A855F7",
+      "label": "Cuti Tahunan Manual (T)"
+    },
+    "travelManual": {
+      "bg": "#A7F3D0",
+      "text": "#064E3B",
+      "border": "#10B981",
+      "label": "Travel Manual (TRV)"
+    },
+    "furlough": {
+      "bg": "#E2E8F0",
+      "text": "#334155",
+      "border": "#64748B",
+      "label": "Rumahkan (R — Non-X)"
     }
   },
   "signatures": [
@@ -2144,7 +2540,7 @@ window.BJL_CONFIG.holidays = window.KAN_CONFIG.holidays;
 window.BJL_CONFIG.labels = window.KAN_CONFIG.labels;
 
 window.APP_CONFIG = {
-  version: '3.2.0',
+  version: '3.3.0',
   appName: 'Timesheet & Leave Simulator Suite',
   auth: {
     enabled: true,
